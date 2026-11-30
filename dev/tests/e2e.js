@@ -160,6 +160,8 @@ const openDb = async page => {
   /* les tests attendent une écriture immédiate : on passe la sauvegarde automatique (5 min par défaut) à « après chaque modification » */
   await page.evaluate(() => {
     S.kv.equip.autoMin = 0;
+    /* 6.14.3 : remplissage automatique des nouvelles recettes désactivé par défaut ; les anciens tests l'attendent actif */
+    S.kv.equip.autoFill = true;
   });
 };
 /* attend la fin des écritures de la base (sauvegarde programmée puis requête au serveur) */
@@ -1449,6 +1451,90 @@ async function scenarioApp(label) {
       n: document.querySelectorAll('#lpage .lb').length,
       f: S.kv.recipe.etq.fmt
     }));
+    check(
+      'étiquettes (6.14.1) : ni « Nombre » ni champs de marges, marges fixes 10 mm en haut / 6 mm en bas, écart 1 mm (8 bandeaux obliques), Formats au niveau du panneau',
+      await page.evaluate(() => {
+        const r = [];
+        r.push(!document.querySelector('.lblform [data-q="n"], .lblform [data-qe]') && !/Nombre|Marge/.test(document.querySelector('.lblform').innerText));
+        S.kv.recipe.etq.fmt = 'bandeauxl';
+        lblRefresh();
+        const pg = document.querySelector('#lpage'),
+          b = pg.getBoundingClientRect(),
+          k = b.height / 297,
+          a = [...pg.querySelectorAll('.lb')].map(e => {
+            const q = e.getBoundingClientRect();
+            return [(q.top - b.top) / k, (q.bottom - b.top) / k];
+          });
+        r.push(LBL_PAGE.MT === 10 && LBL_PAGE.MB === 6 && LBL_PAGE.G === 1);
+        r.push(a.length === 8 && a.every(x => x[0] >= 9.9 && x[1] <= 291.1));
+        r.push(document.querySelector('#lside [data-cnt="bandeauxl"]').textContent.startsWith('8 '));
+        r.push(
+          Math.abs(document.querySelector('.lblform').getBoundingClientRect().top - document.querySelector('#lside').getBoundingClientRect().top) < 2
+        );
+        return r.every(Boolean) || JSON.stringify({ r, a });
+      })
+    );
+    {
+      await page.evaluate(() => (window.__bcManual = true));
+      await page.click('#lbtxt');
+      await wait(150);
+      const dl = await page.evaluate(() => [...document.querySelectorAll('.bcdlg [data-lbt]')].map(i => i.dataset.lbt + '=' + i.value));
+      await page.fill('[data-lbt="lMalt"]', 'Malt : Pale Ale 100%');
+      await page.fill('[data-lbt="lStyle"]', '');
+      await page.click('.bcdlg .ok');
+      await wait(150);
+      const t1 = await page.evaluate(async () => {
+        await saveNow();
+        const db = await (await fetch('api/etat')).text();
+        return { txt: S.kv.recipe.etq.txt, pg: document.querySelector('#lpage').innerText, db: db.includes('Malt : Pale Ale 100%') };
+      });
+      await page.click('#lbtxt');
+      await wait(150);
+      await page.click('[data-lbtr="lMalt"]');
+      await page.click('[data-lbtr="lStyle"]');
+      await page.click('.bcdlg .ok');
+      await wait(150);
+      const t2 = await page.evaluate(() => {
+        window.__bcManual = false;
+        return S.kv.recipe.etq.txt;
+      });
+      const t3 = await page.evaluate(async () => {
+        const R = S.kv.recipe,
+          o = [R.date, R.embou, R.etq.embou];
+        window.__bcManual = true;
+        R.date = '2026-03-01';
+        R.embou = '';
+        R.etq.embou = '';
+        lblRefresh();
+        lblTxtEdit();
+        await new Promise(r => setTimeout(r, 50));
+        const v = k => document.querySelector(`.bcdlg [data-lbt="${k}"]`).value,
+          r = { b: v('lBrass'), e: v('lEmb'), pg: document.querySelector('#lpage').innerText };
+        document.querySelector('.bcdlg .no').click();
+        window.__bcManual = false;
+        [R.date, R.embou, R.etq.embou] = o;
+        lblRefresh();
+        return r;
+      });
+      check(
+        'étiquettes (6.14.0) : bouton notebook-pen → fenêtre « Texte de l’étiquette » (5 lignes préremplies), texte modifié appliqué et mémorisé avec la recette, ligne vide masquée, ↺ = texte automatique ; (6.14.2) date de brassage / d’embouteillage non saisie = ligne absente',
+        dl.length === 5 &&
+          /^lMalt=Malt : /.test(dl[0]) &&
+          t1.txt &&
+          t1.txt.lMalt === 'Malt : Pale Ale 100%' &&
+          t1.db &&
+          t1.txt.lStyle === '' &&
+          Object.keys(t1.txt).length === 2 &&
+          /Pale Ale 100%/.test(t1.pg) &&
+          !/Style :/.test(t1.pg) &&
+          t2 === undefined &&
+          t3.b === 'Brassage : 01/03/2026' &&
+          t3.e === '' &&
+          /Brassage : 01\/03\/2026/.test(t3.pg) &&
+          !/Embouteillage/.test(t3.pg),
+        JSON.stringify({ dl, t1: t1.txt, t2, t3: { ...t3, pg: t3.pg.slice(0, 200) } })
+      );
+    }
     check(
       'formulaire étiquettes : tous les champs sur la même ligne, sans débordement ni chevauchement',
       await page.evaluate(() => {
@@ -3441,8 +3527,20 @@ check(
               r => parseFloat(r.children[6].textContent.replace(',', '.')) || 0
             );
             o.desc = iv.every((v, k) => !k || iv[k - 1] >= v);
-            await ty('18B', 'style');
-            o.sty = names().length >= 1 && names().length < tot;
+            /* 6.14.7 : filtre Style = liste déroulante comme en Conception (appliqué au choix, pas à la frappe) */
+            {
+              const el = document.querySelector('[data-bf="style"]');
+              el.focus();
+              await w(50);
+              o.styList = document.querySelectorAll('.fdd .fdo').length === S.styles.length;
+              el.value = '18B';
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              await w(50);
+              o.styAc = document.querySelectorAll('.fdd .fdo').length >= 1 && document.querySelectorAll('.fdd .fdo').length <= 15 && !(FLT.biblio || {}).style;
+              el.blur();
+              await w(150);
+            }
+            o.sty = names().length >= 1 && names().length < tot && /^18B /.test(FLT.biblio.style) && /^18B /.test(document.querySelector('[data-bf="style"]').value);
             document.querySelector('#bfclr').click();
             await w(200);
             SORT.biblio = undefined;
@@ -3461,7 +3559,7 @@ check(
               fl.back &&
               fl.same &&
               fl.desc &&
-              fl.sty,
+              fl.sty && fl.styList && fl.styAc,
             JSON.stringify(fl)
           );
         }
@@ -3769,9 +3867,18 @@ check(
               /Houblons \(160,0 g\)/.test(sp[1].title);
             o.tt = sp[1].title;
           }
+          /* 6.14.7 : clic sur la carte = fiche (lecture seule) ; ✎ = conception ; plus d'œil ; champs en lecture seule */
+          o.noeye = !document.querySelector('.bcard [data-bview]');
+          o.ro = [...document.querySelectorAll('.bcard input')].every(i => i.readOnly);
+          o.pen = S.biblio.every((b, i) => !!document.querySelector('.bcard [data-bedit="' + i + '"]') === !b.imp);
           document.querySelector('.bcard h4').click();
+          await w(300);
+          o.fiche = !!document.querySelector('.rvov') && CURSCR === 'biblio';
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          await w(100);
+          document.querySelector('.bcard [data-bedit]').click();
           await w(400);
-          o.open = !!document.querySelector('[data-r="name"]');
+          o.open = !!document.querySelector('[data-r="name"]') && CURSCR === 'conception';
           return o;
         });
         check(
@@ -3780,8 +3887,8 @@ check(
           cv.tt
         );
         check(
-          'bibliothèque : bouton « Vue cartes » → une carte par recette (verre coloré, nom, style, brasseur, DI/DF/IBU/Alcool), liste masquée ; clic sur une carte = ouvre la recette',
-          cv.n === cv.tot && cv.svg && cv.nums === 4 && cv.view === 'cards' && cv.list === 'none' && cv.open,
+          'bibliothèque : bouton « Vue cartes » → une carte par recette (verre coloré, nom, style, brasseur, DI/DF/IBU/Alcool), liste masquée ; (6.14.7) clic sur une carte = fiche de la recette, ✎ = ouvre dans la conception, plus d’œil, champs en lecture seule',
+          cv.n === cv.tot && cv.svg && cv.nums === 4 && cv.view === 'cards' && cv.list === 'none' && cv.open && cv.fiche && cv.noeye && cv.ro && cv.pen,
           JSON.stringify(cv)
         );
         await nav(page, 'biblio');
@@ -3801,11 +3908,65 @@ check(
           )
         );
       }
+      /* 6.14.8 : chope d'OpenMaltForge colorée selon la bière ; interrupteur portrait / paysage */
+      {
+        const ld = await page.evaluate(async () => {
+          const w = ms => new Promise(r => setTimeout(r, ms)),
+            E = S.kv.equip,
+            o = {};
+          E.bview = 'cards';
+          biblio();
+          await w(150);
+          const cs = [...document.querySelectorAll('.bcard')];
+          const cols = cs.map(c => ((c.querySelector('svg.bmug stop:last-child') || { style: {} }).getAttribute('style') || '').replace(/^stop-color:/, '').toLowerCase());
+          o.mug = cs.length > 1 && cols.every(x => BXSRM.some(h => '#' + h.toLowerCase() === x)) && new Set(cols).size > 1;
+          o.ids = new Set([...document.querySelectorAll('svg.bmug radialGradient')].map(g => g.id)).size === cs.length;
+          o.port = !document.querySelector('.bcard.land') && !document.getElementById('bland').classList.contains('dark');
+          /* 6.14.9 : même sélecteur que le thème (icônes portrait / paysage) ; cartes portrait 20 % plus grandes */
+          const bs = document.getElementById('bland');
+          /* 6.14.11 : fond noir dans les deux positions */
+          o.swbg = getComputedStyle(bs).backgroundColor === 'rgb(51, 51, 51)' && getComputedStyle(bs.querySelector('.thsu')).stroke === 'rgb(255, 255, 255)';
+          o.sw = bs.classList.contains('thsw') && !!bs.querySelector('.thk') && !!bs.querySelector('svg.fa-paysage') && !!bs.querySelector('svg.fa-portrait');
+          /* 6.14.10 : seule la chope des cartes portrait est 20 % plus grande (taille des textes d'origine) */
+          o.big = Math.round(cs[0].querySelector('svg.bmug').getBoundingClientRect().height) === 103 && getComputedStyle(cs[0].querySelector('h4')).fontSize === '17px' && getComputedStyle(cs[0].querySelector('.bs')).fontSize === '12px';
+          document.getElementById('bland').click();
+          await w(200);
+          const c = document.querySelector('.bcard'),
+            g = c.querySelector('.bglass').getBoundingClientRect(),
+            bd = c.querySelector('.bbody').getBoundingClientRect(),
+            r = c.getBoundingClientRect();
+          o.land = E.bland === true && document.querySelectorAll('.bcard.land').length === cs.length;
+          o.swl = document.getElementById('bland').classList.contains('dark') && getComputedStyle(document.getElementById('bland')).backgroundColor === 'rgb(51, 51, 51)';
+          {
+            const lt = !!(E.theme && E.theme.light);
+            if (!lt) document.getElementById('thsw').click();
+            o.sun = getComputedStyle(document.querySelector('#thsw .thsu')).stroke === 'rgb(0, 0, 0)';
+            if (!lt) document.getElementById('thsw').click();
+          }
+          o.left = g.right <= bd.left && g.height > r.height * 0.6 && bd.width > g.width;
+          /* 6.14.12 : chope des cartes paysage 20 % plus petite (80 % de la hauteur disponible) */
+          o.lmug = Math.abs(c.querySelector('svg.bmug').getBoundingClientRect().height / g.height - 0.8) < 0.03;
+          o.same = ['h4', '.bnum', '.bmeta', '.bbr', '.bact'].every(q => c.querySelector(q)) && c.querySelector('.bact').getBoundingClientRect().top < bd.top + 30;
+          document.getElementById('bland').click();
+          await w(200);
+          o.back = !E.bland && !document.querySelector('.bcard.land');
+          E.bview = 'list';
+          biblio();
+          await saveNow();
+          return o;
+        });
+        check(
+          'bibliothèque, vue cartes (6.14.8) : chope d’OpenMaltForge colorée selon la bière (portrait et paysage) ; sélecteur portrait / paysage à côté du bouton de vue : chope à gauche sur la hauteur, mêmes paramètres à droite, icônes en haut ; (6.14.9) sélecteur au dessin du thème, soleil noir en thème clair ; (6.14.10 / 6.14.11) chope des cartes portrait agrandie (103 px), textes à leur taille d’origine, sélecteur noir dans ses deux positions ; (6.14.12) chope des cartes paysage 20 % plus petite',
+          Object.values(ld).every(Boolean),
+          JSON.stringify(ld)
+        );
+      }
       await page.setInputFiles('#bximp', fl);
       await wait(800);
       check(
         'Beer.xml : réimporter les mêmes fichiers met à jour (pas de doublons)',
-        (await page.evaluate(() => S.biblio.filter(b => b.imp).length)) === 5
+        (await page.evaluate(() => S.biblio.filter(b => b.imp).length)) === 5,
+        await page.evaluate(() => S.biblio.filter(b => b.imp).map(b => b.name).join(' | '))
       );
       await page.evaluate(() => {
         const b = S.biblio.findIndex(x => x.imp);
@@ -3833,14 +3994,12 @@ check(
         const bad = [];
         for (const id of ids) {
           S.kv.recipe.etq.fmt = id;
-          S.kv.recipe.etq.n = 1;
           labelsScreen();
           const pg = document.getElementById('lpage'),
             lb = pg.querySelector('.lb');
           if (!lb || !/BLONDE DU|Blonde du/i.test(lb.textContent) || (lb.querySelector('.noqr') && false)) bad.push(id);
           if (!LF.find(f => f.id === id).pal) bad.push(id + ':pal');
         }
-        S.kv.recipe.etq.n = 0;
         return bad.length ? bad.join(',') : true;
       })
     );
@@ -6764,6 +6923,104 @@ check(
         Object.values(c67).every(Boolean),
         JSON.stringify(c67)
       );
+      /* 6.14.4 : œil sur le titre d'une section repliée → fenêtre des valeurs (lecture seule), fermée au clic en dehors ;
+         pied de page toujours visible */
+      {
+        const f0 = await page.evaluate(async () => {
+          const E = S.kv.equip;
+          window.__f0 = E.folds;
+          E.folds = ['h3:Bilan de la recette', 'h3:Malts', 'h3:Paliers d’empâtage', 'h3:Quantités d’eau', 'radars'];
+          show('conception');
+          await new Promise(r => setTimeout(r, 200));
+          const ph = t => [...document.querySelectorAll('#main .panel.fold > h3')].find(h => h.textContent.includes(t));
+          return {
+            eyes: document.querySelectorAll('#main .panel.fold > h3 > .foldeye').length === 4,
+            radar: !document.querySelector('#radars .foldeye'),
+            vis: ['Bilan', 'Malts', 'Paliers', 'Quantités'].every(t => {
+              const b = ph(t) && ph(t).querySelector('.foldeye');
+              return b && getComputedStyle(b).display !== 'none';
+            }),
+            open: !document.querySelector('#main .panel:not(.fold) .foldeye')
+          };
+        });
+        const pop = async t => {
+          await page.keyboard.press('Escape');
+          await page.locator('#main .panel.fold > h3', { hasText: t }).locator('.foldeye').click();
+          await wait(100);
+          return page.evaluate(() => {
+            const d = document.querySelector('.foldpop');
+            return d
+              ? {
+                  txt: d.textContent,
+                  tiles: d.querySelectorAll('.fvk .rvk').length,
+                  line: (t => t.length > 1 && t.every(x => Math.abs(x.getBoundingClientRect().top - t[0].getBoundingClientRect().top) < 2))([...d.querySelectorAll('.fvk')]),
+                  rvt: d.querySelectorAll('table.rvt').length,
+                  rows: d.querySelectorAll('table.rvt tr').length,
+                  svg: !!d.querySelector('.curve svg polyline'),
+                  inputs: d.querySelectorAll('input, select, button').length
+                }
+              : null;
+          });
+        };
+        /* 6.14.5 : survol de l'œil 1 s = ouverture ; fond flouté ; œil jaune ; courbe aux couleurs du thème */
+        await page.keyboard.press('Escape');
+        const ey = page.locator('#main .panel.fold > h3', { hasText: 'Paliers' }).locator('.foldeye');
+        await ey.scrollIntoViewIfNeeded();
+        await ey.hover();
+        await wait(400);
+        const hv0 = await page.evaluate(() => !document.querySelector('.foldpop'));
+        await wait(900);
+        const hv = await page.evaluate(() => {
+          const d = document.querySelector('.foldpop'),
+            bl = document.querySelector('.foldblur'),
+            pl = d && d.querySelector('.curve svg polyline'),
+            y = getComputedStyle(document.documentElement).getPropertyValue('--y').trim(),
+            ec = getComputedStyle(document.querySelector('.foldeye')).color,
+            yc = (t => {
+              t.style.color = y;
+              document.body.appendChild(t);
+              const c = getComputedStyle(t).color;
+              t.remove();
+              return c;
+            })(document.createElement('span'));
+          return {
+            open: !!d,
+            blur: !!bl && /blur/.test(getComputedStyle(bl).backdropFilter || getComputedStyle(bl).webkitBackdropFilter || ''),
+            eye: ec === yc,
+            curve: !!pl && getComputedStyle(pl).stroke === yc && getComputedStyle(d.querySelector('.curve svg')).backgroundColor === 'rgba(0, 0, 0, 0)'
+          };
+        });
+        const bl6 = await page.evaluate(() => {
+          const t = [...document.querySelectorAll('#bilan .bi .bl span')].map(x => x.textContent).join('|');
+          return document.querySelectorAll('#bilan .bi:not(.cbar)').length === 6 && !/Floculation|Atténuation|Couleur \(EBC\)/.test(t) && !!document.querySelector('#bilan .cbar');
+        });
+        const pb = await pop('Bilan'),
+          pm = await pop('Malts'),
+          pp = await pop('Paliers'),
+          pq = await pop('Quantités');
+        await page.mouse.click(5, 400);
+        await wait(100);
+        const f1 = await page.evaluate(() => {
+          const c = !document.querySelector('.foldpop'),
+            ft = document.getElementById('foot').getBoundingClientRect();
+          window.scrollTo(0, 0);
+          const top = document.getElementById('foot').getBoundingClientRect();
+          S.kv.equip.folds = window.__f0;
+          show('conception');
+          return { closed: c, foot: getComputedStyle(document.getElementById('foot')).position === 'sticky' && Math.abs(top.bottom - innerHeight) < 2 && Math.abs(ft.bottom - innerHeight) < 2 };
+        });
+        check(
+          'Conception (6.14.4) : œil au bout du titre des sections repliées (pas les radars) ; fenêtre en lecture seule — Bilan en pastilles (6.14.6 : 6, sur une ligne, sans floculation / atténuation / couleur EBC, comme la section), Malts au tableau de la fiche, Paliers en courbe, autres sections en tableau — fermée au clic en dehors ; pied de page toujours visible ; (6.14.5) ouverture au survol de 1 s, fond flouté, œil jaune, courbe aux couleurs du thème',
+          Object.values(f0).every(Boolean) &&
+            pb && pb.tiles === 6 && pb.line && /Densité initiale/.test(pb.txt) && !/Floculation|Atténuation|Couleur \(EBC\)/.test(pb.txt) && bl6 &&
+            pm && pm.rvt === 1 && pm.rows >= 2 && /MALT/i.test(pm.txt) &&
+            pp && pp.svg &&
+            pq && pq.rvt >= 1 && /Eau d’empâtage/.test(pq.txt) && pq.inputs === 0 &&
+            f1.closed && f1.foot &&
+            hv0 && Object.values(hv).every(Boolean),
+          JSON.stringify({ bl6, hv0, hv, f0, pb: pb && [pb.tiles, pb.line], pm, pp: pp && pp.svg, pq: pq && { ...pq, txt: pq.txt.slice(0, 80) }, f1 })
+        );
+      }
       /* glisser la poignée DI : la DI cible suit, puis la recette est recalculée (curseur gardé) */
       {
         const og0 = await page.evaluate(() => S.kv.recipe.ogT),
@@ -6792,10 +7049,31 @@ check(
       /* ＋ Nouvelle recette : date de brassage vide ; 6.9.0 : malts, houblons, levure tirés au hasard dans les bases, puis
          ajustés aux cibles */
       check(
-        '＋ Nouvelle recette : date de brassage vide ; 3 malts, 2 houblons, 1 levure tirés dans les bases, ajustés à la DI cible',
-        await page.evaluate(async () => {
+        '＋ Nouvelle recette : date de brassage vide ; remplissage automatique désactivé par défaut (recette vide) ; activé (Réglages) : 3 malts, 2 houblons, 1 levure tirés dans les bases, ajustés à la DI cible',
+        ...(r => [r.ok, r.dbg])(await page.evaluate(async () => {
           const R0 = JSON.stringify(S.kv.recipe),
-            c0 = JSON.stringify(S.kv.equip.courses || []);
+            c0 = JSON.stringify(S.kv.equip.courses || []),
+            af = S.kv.equip.autoFill;
+          /* 6.14.3 : remplissage automatique désactivé par défaut → nouvelle recette vide */
+          delete S.kv.equip.autoFill;
+          const off =
+            !defaults().equip.autoFill &&
+            (() => {
+              show('params');
+              const c = document.getElementById('autofill');
+              const r = c && !c.checked;
+              show('conception');
+              return r;
+            })();
+          document.getElementById('newrec').click();
+          await new Promise(r => setTimeout(r, 150));
+          const V = S.kv.recipe,
+            empty = off && !V.malts.length && !V.hops.length && !V.yeasts.length && !V.ings.length && V.date === '';
+          show('params');
+          const sw = document.getElementById('autofill');
+          sw.checked = true;
+          sw.dispatchEvent(new Event('change', { bubbles: true }));
+          show('conception');
           document.getElementById('newrec').click();
           await new Promise(r => setTimeout(r, 150));
           const N = S.kv.recipe,
@@ -6810,12 +7088,16 @@ check(
             inDb('hops', N.hops) &&
             inDb('yeasts', N.yeasts) &&
             +find('malts', N.malts[0].n).ebc <= 10 &&
-            Math.abs(compute().og - N.ogT) < 0.0015;
+            Math.abs(compute().og - N.ogT) < 0.0015 &&
+            S.kv.equip.autoFill === true &&
+            empty;
+          const dbg = JSON.stringify({ off, empty, V: [V.malts.length, V.hops.length, V.yeasts.length, (V.ings || []).length, V.date], N: [N.malts.length, N.hops.length, N.yeasts.length, S.kv.equip.autoFill] });
+          S.kv.equip.autoFill = af;
           S.kv.recipe = JSON.parse(R0);
           S.kv.equip.courses = JSON.parse(c0);
           conception();
-          return ok;
-        })
+          return { ok, dbg };
+        }))
       );
       /* 6.9.0 : styles sans DI / IBU complétés ; Quantités d’eau allégée ; date de brassage = recette enregistrée */
       const c69 = await page.evaluate(async () => {

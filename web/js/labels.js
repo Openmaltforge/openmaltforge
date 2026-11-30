@@ -1,6 +1,7 @@
 /* Étiquettes de bouteilles — planche A4, formats multiples, QR Code (lib/qrcode.js), logo (Paramètres).
    Chargé AVANT app.js : ne dépend des globales de app.js (S, compute, find, hh, nf, fd, $, main, save) qu'à l'appel. */
-const LBL_PAGE = { W: 210, H: 297, M: 6, G: 1.5 };
+/* feuille A4 (mm) : marges gauche / droite M, haut MT, bas MB (zone non imprimable), écart G entre étiquettes */
+const LBL_PAGE = { W: 210, H: 297, M: 6, MT: 10, MB: 6, G: 1 };
 /* ---------- formes (mm) ---------- */
 function lblShape(kind, x, y, w, h, a) {
   const r = n => +n.toFixed(2);
@@ -888,10 +889,12 @@ Object.keys(LGEN).forEach(k => {
   );
 });
 /* ---------- calepinage A4 optimisé ---------- */
-function lblPack(f, n) {
+function lblPack(f) {
   const P = LBL_PAGE,
+    mt = P.MT,
+    mb = P.MB,
     aw = P.W - 2 * P.M,
-    ah = P.H - 2 * P.M,
+    ah = P.H - mt - mb,
     g = P.G,
     pts = [];
   const grid = () => {
@@ -948,17 +951,16 @@ function lblPack(f, n) {
     const h = hexcol();
     if (h.length > best.length) best = h;
   }
-  if (!best.length) return [];
-  best = best.slice(0, n > 0 ? Math.min(n, best.length) : best.length);
+  if (!best.length || ah < f.h) return [];
   const x0 = Math.min(...best.map(p => p.x)),
     x1 = Math.max(...best.map(p => p.x + f.w)),
     y0 = Math.min(...best.map(p => p.y)),
     y1 = Math.max(...best.map(p => p.y + f.h));
   const ox = (P.W - (x1 - x0)) / 2 - x0,
-    oy = (P.H - (y1 - y0)) / 2 - y0;
+    oy = mt + (ah - (y1 - y0)) / 2 - y0;
   return best.map(p => ({ x: +(p.x + ox).toFixed(2), y: +(p.y + oy).toFixed(2) }));
 }
-const lblMax = f => lblPack(f, 0).length;
+const lblMax = f => lblPack(f).length;
 /* ---------- QR (SVG) ---------- */
 function lblQrSvg(url) {
   url = String(url || '').trim();
@@ -1017,14 +1019,83 @@ function lblData() {
     qr: lblQrSvg(Q.url),
     lMalt: malts ? 'Malt : ' + H(malts) : '',
     lHop: hops || yeast ? 'Houblon : ' + H(hops || '-') + ' – Levure : ' + H(yeast || '-') : '',
-    lBrass: 'Brassage : ' + (R.date ? fd(R.date) : '-'),
-    lEmb: 'Embouteillage : ' + (emb ? fd(emb) : '-'),
+    /* 6.14.2 : date non saisie = ligne absente (étiquette et fenêtre « Texte de l’étiquette ») */
+    lBrass: R.date ? 'Brassage : ' + fd(R.date) : '',
+    lEmb: emb ? 'Embouteillage : ' + fd(emb) : '',
     lStyle: 'Style : ' + H(R.style || '-')
   };
-  d.lDate = 'Brassage : ' + (R.date ? fd(R.date) : '-') + ' – Embouteillage : ' + (emb ? fd(emb) : '-');
-  d.lDS = d.lDate + ' – Style : ' + H(R.style || '-');
+  /* texte modifié dans la fenêtre « Texte de l’étiquette » (Q.txt, enregistré avec la recette) ; vide = ligne masquée */
+  const T = Q.txt || {};
+  LBL_TXT.forEach(([k]) => {
+    if (typeof T[k] === 'string') d[k] = H(T[k].trim());
+  });
+  d.lDate = [d.lBrass, d.lEmb].filter(Boolean).join(' – ');
+  d.lDS = [d.lDate, d.lStyle].filter(Boolean).join(' – ');
   return d;
 }
+/* lignes de texte modifiables de l'étiquette : clé de lblData, libellé */
+const LBL_TXT = [
+  ['lMalt', 'Malts'],
+  ['lHop', 'Houblons et levures'],
+  ['lBrass', 'Date de brassage'],
+  ['lEmb', 'Date d’embouteillage'],
+  ['lStyle', 'Style']
+];
+/* texte automatique (sans modification) d'une ligne, en texte brut */
+function lblTxtAuto() {
+  const Q = S.kv.recipe.etq || {},
+    T = Q.txt;
+  Q.txt = {};
+  const d = lblData();
+  Q.txt = T;
+  const u = s =>
+    String(s || '')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&');
+  return Object.fromEntries(LBL_TXT.map(([k]) => [k, u(d[k])]));
+}
+/* fenêtre « Texte de l’étiquette » : une ligne par élément, préremplie ; ↺ = texte automatique */
+async function lblTxtEdit() {
+  const Q = (S.kv.recipe.etq = S.kv.recipe.etq || {}),
+    T = Q.txt || {},
+    A = lblTxtAuto();
+  const r = await bcForm(
+    'Modifiez le texte de chaque ligne (par exemple pour raccourcir un nom d’ingrédient). Une ligne vide est masquée ; ↺ rétablit le texte calculé à partir de la recette.',
+    {
+      title: 'Texte de l’étiquette',
+      ok: 'Enregistrer',
+      cancel: 'Annuler',
+      ico: ic('notepen'),
+      wide: 1,
+      cls: 'lbtxt',
+      body: `<div class="lbtx">${LBL_TXT.map(
+        ([k, l]) =>
+          `<label>${esc(tx(l))}<span><input data-lbt="${k}" autocomplete="off" spellcheck="false" value="${esc(typeof T[k] === 'string' ? T[k] : A[k])}"><button type="button" class="lbtr" data-lbtr="${k}" title="${esc(tx('Texte automatique'))}" aria-label="${esc(tx('Texte automatique'))}">↺</button></span></label>`
+      ).join('')}</div>`,
+      collect: dl => Object.fromEntries([...dl.querySelectorAll('[data-lbt]')].map(i => [i.dataset.lbt, i.value]))
+    }
+  );
+  if (!r) return;
+  const o = {};
+  LBL_TXT.forEach(([k]) => {
+    const v = r[k].replace(/\s+/g, ' ').trim();
+    if (v !== A[k].replace(/\s+/g, ' ').trim()) o[k] = v;
+  });
+  if (Object.keys(o).length) Q.txt = o;
+  else delete Q.txt;
+  save();
+  lblRefresh();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-lbtr]');
+  if (!b) return;
+  const i = b.parentNode.querySelector('[data-lbt]');
+  i.value = lblTxtAuto()[b.dataset.lbtr];
+  i.focus();
+});
 /* ---------- rendu ---------- */
 const lblDefaults = f => ({
   fnt: f.font || 'rocker',
@@ -1047,8 +1118,8 @@ function lblOne(f, d, x, y) {
     bg = P ? P.bg : d.bgc || (d.dk ? '#15110e' : '#ffffff');
   return `<div class="lb" style="left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm${P ? `;--lft:${P.ink};--lfg:${P.gr}` : ''}${d.inku && /^#[0-9a-f]{6}$/i.test(d.ink) ? `;--lft:${d.ink};--lfg:${d.ink}` : ''}"><svg class="lbs" viewBox="0 0 ${w} ${h}" width="${w}mm" height="${h}mm">${lblShape(f.shape, 0.1, 0.1, w - 0.2, h - 0.2, `fill="${bg}" stroke="#c4c4c4" stroke-width=".2"`)}${lblShape(f.shape, 1.3, 1.3, w - 2.6, h - 2.6, `fill="none" stroke="${a}" stroke-width=".5"`)}</svg><div class="lbc">${f.r(d, w, h)}</div></div>`;
 }
-function lblSheet(f, d, n) {
-  return lblPack(f, n)
+function lblSheet(f, d) {
+  return lblPack(f)
     .map(p => lblOne(f, d, p.x, p.y))
     .join('');
 }
@@ -1117,16 +1188,16 @@ function labelsScreen() {
     document.getElementById('pgstyle') ||
     document.head.appendChild(Object.assign(document.createElement('style'), { id: 'pgstyle' }));
   pg.textContent = '@page{size:A4 portrait;margin:0}';
-  main.innerHTML = `<div class="noprint" style="padding:8px 12px"><button onclick="window.print()">🖨 Imprimer / PDF</button></div><div class="panel noprint lblform"><h3>Étiquettes</h3><div class="eq">
+  main.innerHTML = `<div class="noprint" style="padding:8px 12px"><button onclick="window.print()">🖨 Imprimer / PDF</button></div><div class="lblwrap" style="margin-top:0"><div class="lblmain"><div class="panel noprint lblform"><h3>Étiquettes</h3><div class="eq">
  <label class="lurl">Texte du QR Code<input type="text" id="lurl" placeholder="https://… ou texte libre" data-q="url" value="${esc(Q.url || '')}"></label>
  <label>Volume (cl)<input type="number" min="1" step="1" data-q="cl" value="${esc(Q.cl ?? 50)}"></label>
- <label>Nombre<input type="number" min="0" step="1" data-q="n" placeholder="max" value="${Q.n || ''}"></label>
  <label>Cadre<input type="color" data-q="accent" value="${esc(Q.accent || '#d9480f')}" style="width:44px;padding:0"></label>
  <label>Police<span class="fselr"><select data-q="fnt" class="fsel" data-auto="auto" data-alab="Auto (selon le modèle)" hidden>${fontOpts(Q.fnt, 'auto', 'Auto (selon le modèle)')}</select><input class="fin" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" placeholder="Choisir ou saisir une police…" title="Liste déroulante (chaque police affichée dans son style) ou saisie avec autocomplétion"><span class="fszw noprint"><button type="button" class="fszb" data-fsz="1" title="Augmenter la taille de la police (${Math.round((+Q.fsz || 100))} %)" aria-label="Augmenter la taille de la police"><svg viewBox="0 0 28 22" width="28" height="22"><text x="2" y="19" font-size="19" font-weight="600" fill="currentColor" font-family="sans-serif">A</text><path d="M20 15V4M16 8l4-5 4 5" fill="none" stroke="#3b9cff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="fszb" data-fsz="-1" title="Réduire la taille de la police (${Math.round((+Q.fsz || 100))} %)" aria-label="Réduire la taille de la police"><svg viewBox="0 0 28 22" width="28" height="22"><text x="4" y="19" font-size="15" font-weight="600" fill="currentColor" font-family="sans-serif">A</text><path d="M20 5v11M16 12l4 5 4-5" fill="none" stroke="#3b9cff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></span></label>
  <label>Couleur police<input type="color" data-q="ink" value="${esc(Q.ink || lblDefaults(LF.find(z => z.id === fid) || LF[0]).ink)}" style="width:44px;padding:0"></label>
- <label>Fond<input type="color" data-q="bgc" value="${esc(lblBgc(Q))}" style="width:44px;padding:0"></label></div>
- <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px"><div id="linfo" class="lblinfo" style="margin:0"></div></div></div><div class="lblwrap" style="margin-top:0"><div class="lblmain"><div class="lblpre" id="lpre"><div class="lbpage" id="lpage"></div></div></div>
- <div class="lblside noprint" id="lside"><h3>Formats</h3>${LF.map(f => `<button class="fmt${f.id === fid ? ' sel' : ''}" data-fmt="${f.id}" title="${f.n} — ${f.w} × ${f.h} mm"><span class="th">${lblThumb(f, f.id === fid)}</span><span class="ft"><b>${f.n}</b><small>${f.w} × ${f.h} mm</small><small class="cnt">${lblMax(f)} / feuille A4</small></span></button>`).join('')}</div></div>`;
+ <label>Fond<input type="color" data-q="bgc" value="${esc(lblBgc(Q))}" style="width:44px;padding:0"></label>
+ <label class="lbtxb"><span>&nbsp;</span><button type="button" id="lbtxt" onclick="lblTxtEdit()" title="Modifier le texte de l’étiquette ligne par ligne" aria-label="Modifier le texte de l’étiquette">${ic('notepen')}</button></label></div>
+ <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px"><div id="linfo" class="lblinfo" style="margin:0"></div></div></div><div class="lblpre" id="lpre"><div class="lbpage" id="lpage"></div></div></div>
+ <div class="lblside noprint" id="lside"><h3>Formats</h3>${LF.map(f => `<button class="fmt${f.id === fid ? ' sel' : ''}" data-fmt="${f.id}" title="${f.n} — ${f.w} × ${f.h} mm"><span class="th">${lblThumb(f, f.id === fid)}</span><span class="ft"><b>${f.n}</b><small>${f.w} × ${f.h} mm</small><small class="cnt" data-cnt="${f.id}">${lblMax(f)} / feuille A4</small></span></button>`).join('')}</div></div>`;
   lblRegFonts();
   lblRefresh();
   window.onresize = () => {
@@ -1151,7 +1222,7 @@ function lblRefresh() {
     pg = document.getElementById('lpage');
   if (!pg) return;
   lblTheme(pg, Q, f);
-  pg.innerHTML = lblSheet(f, d, +Q.n || 0);
+  pg.innerHTML = lblSheet(f, d);
   lblFitAll(pg);
   /* pas de clignotement : on masque la planche le temps que la police se charge, puis on ajuste une seule fois */
   if (document.fonts && document.fonts.ready) {
@@ -1206,7 +1277,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t && t.dataset && t.dataset.q !== undefined && document.getElementById('lpage')) {
     const Q = (S.kv.recipe.etq = S.kv.recipe.etq || {});
-    Q[t.dataset.q] = t.dataset.q === 'n' ? parseInt(t.value) || 0 : t.value;
+    Q[t.dataset.q] = t.value;
     if (t.dataset.q === 'bgc') Q.bgu = 1;
     if (t.dataset.q === 'accent') Q.accu = 1;
     if (t.dataset.q === 'ink') Q.inku = 1;
@@ -1422,7 +1493,7 @@ const LIN = [
     h: 100,
     pal: { bg: '#ffffff', ink: '#111111', gr: '#333333', ac: '#f4c95d' },
     r: (d, w, h) =>
-      `<div style="position:relative;height:100%"><div style="position:absolute;left:50%;top:50%;width:150mm;height:150mm;margin:-75mm 0 0 -75mm;background:repeating-conic-gradient(#f4c95d 0 3.2deg,transparent 3.2deg 9deg);-webkit-mask-image:radial-gradient(circle,transparent 0 28%,#000 29% 50%,transparent 52%);mask-image:radial-gradient(circle,transparent 0 28%,#000 29% 50%,transparent 52%)"></div><div style="position:absolute;left:8mm;top:7mm;width:48mm">${lblSmall(d.lMalt, 2.7, 4)}</div><div style="position:absolute;right:8mm;top:7mm;text-align:right">${lblTx(d, 'MISE EN BOUTEILLE', 2.6, 'letter-spacing:.15em')}${lblTx(d, d.lEmb.replace('Embouteillage : ', ''), 4.2, 'font-family:var(--lfn)')}</div><div style="position:absolute;left:0;right:0;top:50%;transform:translateY(-50%) rotate(-8deg);text-align:center;padding:0 12mm;display:flex;flex-direction:column;align-items:center;gap:1mm">${lblTx(d, d.clH + ' cl · ' + d.abvH + ' % alc.', 3.4, 'letter-spacing:.15em')}${lblName(d, 22, 1, 'text-align:center;align-self:stretch')}${lblSty(d, 4.4, 'text-transform:uppercase;letter-spacing:.1em;font-style:normal')}</div><div style="position:absolute;left:8mm;bottom:7mm;width:42mm">${lblSmall(d.lBrass, 2.7, 1)}${lblSmall(d.lHop, 2.7, 3)}</div><div style="position:absolute;right:8mm;bottom:6mm;display:flex;gap:3mm;align-items:flex-end">${d.qr ? lblQr(d, 14) : ''}${lblLogo(d, 12)}</div></div>`
+      `<div style="position:relative;height:100%"><div style="position:absolute;left:50%;top:50%;width:150mm;height:150mm;margin:-75mm 0 0 -75mm;background:repeating-conic-gradient(#f4c95d 0 3.2deg,transparent 3.2deg 9deg);-webkit-mask-image:radial-gradient(circle,transparent 0 28%,#000 29% 50%,transparent 52%);mask-image:radial-gradient(circle,transparent 0 28%,#000 29% 50%,transparent 52%)"></div><div style="position:absolute;left:8mm;top:7mm;width:48mm">${lblSmall(d.lMalt, 2.7, 4)}</div><div style="position:absolute;right:8mm;top:7mm;text-align:right">${d.lEmb ? lblTx(d, 'MISE EN BOUTEILLE', 2.6, 'letter-spacing:.15em') + lblTx(d, d.lEmb.replace('Embouteillage : ', ''), 4.2, 'font-family:var(--lfn)') : ''}</div><div style="position:absolute;left:0;right:0;top:50%;transform:translateY(-50%) rotate(-8deg);text-align:center;padding:0 12mm;display:flex;flex-direction:column;align-items:center;gap:1mm">${lblTx(d, d.clH + ' cl · ' + d.abvH + ' % alc.', 3.4, 'letter-spacing:.15em')}${lblName(d, 22, 1, 'text-align:center;align-self:stretch')}${lblSty(d, 4.4, 'text-transform:uppercase;letter-spacing:.1em;font-style:normal')}</div><div style="position:absolute;left:8mm;bottom:7mm;width:42mm">${lblSmall(d.lBrass, 2.7, 1)}${lblSmall(d.lHop, 2.7, 3)}</div><div style="position:absolute;right:8mm;bottom:6mm;display:flex;gap:3mm;align-items:flex-end">${d.qr ? lblQr(d, 14) : ''}${lblLogo(d, 12)}</div></div>`
   },
   {
     id: 'in_silly',
@@ -1901,7 +1972,9 @@ function fddOpen(i) {
   }
   const v = nrm(i.value || ''),
     m3 = s.classList.contains('ssel');
-  FDD.opts = [...s.options].filter(o => !v || (m3 && v.length < 3) || nrm(o.textContent).includes(v));
+  FDD.opts = [...s.options].filter(
+    o => o.textContent.trim() && (!v || (m3 && v.length < 3) || nrm(o.textContent).includes(v))
+  ) /* 6.14.7 : option vide (filtre Style de la Bibliothèque) non proposée */;
   if (m3 && v.length >= 3) FDD.opts = FDD.opts.slice(0, 15);
   /* liste des styles : même taille de texte que le champ (les polices restent en 16 px pour voir leur dessin) */
   FDD.box.classList.toggle('sty', m3);

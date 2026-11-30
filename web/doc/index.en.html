@@ -284,12 +284,13 @@
           <li><b>“Database: openmaltforge” indicator</b> (name of the open database, without “.sqlite”): green when everything is saved. If there is a problem (program closed, write refused), an orange warning appears; a click retries the save.</li>
           <li><b>Notification area</b> (under the menu): temporary messages in green (save, calculation), errors in red, persistent warnings in orange (for example a mash ratio too high for the tun). Several messages are shown side by side.</li>
           <li><b>Theme</b>: the sun / moon switch, top right, toggles between the dark and light themes; the choice is remembered.</li>
-          <li><b>Footer</b>: licence (GNU GPL v3, click to read the text) and version number.</li>
+          <li><b>Footer</b>: licence (GNU GPL v3, click to read the text) and version number; always visible at the bottom of the window.</li>
         </ul>
 
         <h2 id="conception">Designing a recipe</h2>
         <p>The <b>Design</b> screen holds the current recipe. Everything is recalculated as you type.</p>
         <p>A <b>double-click on the title</b> of a section <b>folds</b> that section only: just its title remains, followed by a <b>chevron</b> showing that it is folded, and its yellow line, at the same width; its buttons (＋…) only appear once the section is unfolded. A double-click on the title of a <b>radar chart</b> (Hops, Malts, Yeast) folds the whole <b>row of radar charts</b>. Another double-click unfolds; the choice is remembered.</p>
+        <p>At the end of the title of a folded section (except the radar charts), the <b>eye</b> icon opens a small window, attached to the button, showing its values read-only: tiles on one row for the <b>Recipe summary</b> (name above, value in the square), tables of the Library recipe sheet for <b>Malts</b>, <b>Hops</b> and <b>Yeasts</b>, the temperature curve of the brew sheet for the <b>Mash rests</b>, a table of values for the other sections. It opens when you click the (yellow) eye or after <b>hovering over it for 1 second</b>; the rest of the screen is then <b>blurred</b>, and the curve takes the colours of the theme (light or dark). A click outside (or <kbd>Esc</kbd>) closes it.</p>
 
         <h3 id="c-recette">Recipe and targets</h3>
         <ul>
@@ -311,7 +312,7 @@
               <li><b>Error messages</b> (in red): empty targets; OG outside 1.010 to 1.200 or zero IBU; no malt recognised in the database (or zero weight); no contributing hop (unknown name, zero weight or time, or every use with a coefficient of 0). In these cases the recipe is not changed.</li>
             </ul>
           </li>
-          <li><b>＋ New recipe</b>: creates a new recipe; targets and ratio take the default values from Settings and the shopping list is emptied. The tables are filled <b>at random</b> from your databases: one base malt (EBC ≤ 10) and two other malts, two hops (bittering 60 min, aroma 10 min) and one yeast; the quantities are then <b>adjusted to the targets</b> (OG, IBU) as with the Calculate button. The brewing date stays empty.</li>
+          <li><b>＋ New recipe</b>: creates a new recipe; targets and ratio take the default values from Settings and the shopping list is emptied. By default, the recipe is <b>empty</b> (no malt, hop or yeast). If the <b>Automatic filling of new recipes</b> setting is on (Settings › General settings), the tables are filled <b>at random</b> from your databases: one base malt (EBC ≤ 10) and two other malts, two hops (bittering 60 min, aroma 10 min) and one yeast; the quantities are then <b>adjusted to the targets</b> (OG, IBU) as with the Calculate button. The brewing date stays empty.</li>
           <li><b>Aroma radars</b> for malts, hops and yeasts: profile of the recipe, value shown when hovering over a point, enlarged on click (Esc to close), exported as an image with the <b>PNG</b> buttons (dark or light background).</li>
         </ul>
 
@@ -369,7 +370,7 @@
           <figcaption>Summary: each parameter is placed on a coloured slider (green = within the style range, orange / red = outside).</figcaption>
         </figure>
         <p>
-          Original gravity, IBU (just below, the two draggable cursors), final gravity, attenuation, flocculation, colour (EBC / SRM), alcohol, IBU / OG and RBR ratios, with
+          Original gravity, IBU (just below, the two draggable cursors), final gravity, alcohol, IBU / OG and RBR ratios, with
           the expected range for the chosen style, then the estimated colour of the beer.
         </p>
         <p><b>Draggable cursors</b>: the <b>OG</b> and <b>IBU</b> cursors have a small <b>round handle</b> above them. Drag it with the mouse: the <b>target OG</b> or <b>target IBU</b> changes like the cursor value (the field follows live); on release, the recipe is recalculated as with the <b>Calculate</b> button and the cursor stays where you dropped it. The other cursors are indicators and do not move.</p>
@@ -459,11 +460,11 @@
         </figure>
         <ul>
           <li>“Save” in the Design screen stores the current recipe in the library (updated if it is already there).</li>
-          <li><b>Shopping list on loading</b>: when a recipe is opened from the library (pencil, card or copy) and the shopping list is not empty, a window asks whether to <b>empty and recalculate</b> it for this recipe (“Yes”) or to <b>keep it as it is</b> (“No”). The “Do not show this window again” box remembers the answer; the “Shopping list when loading a recipe” setting (Settings › General settings) lets you change your mind.</li>
+          <li><b>Shopping list on loading</b>: when a recipe is opened from the library (pencil or copy) and the shopping list is not empty, a window asks whether to <b>empty and recalculate</b> it for this recipe (“Yes”) or to <b>keep it as it is</b> (“No”). The “Do not show this window again” box remembers the answer; the “Shopping list when loading a recipe” setting (Settings › General settings) lets you change your mind.</li>
           <li><b>PDF</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>): creates the recipe PDF (brew sheet with the “Classic” look, A4), saved in the downloads folder under the recipe name. <b>Export beer.xml</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M4.226 20.925A2 2 0 0 0 6 22h12a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v3.127"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m5 11-3 3"/><path d="m5 17-3-3h10"/></svg>): saves the recipe as <code>beer.xml</code> (BeerXML 1.0), readable by BeerSmith, Brewfather… and by the OpenMaltForge import.</li>
           <li><b>Pencil</b>: opens the recipe in the Design screen. <b>Cross</b>: deletes it (after confirmation).</li>
           <li>Columns: name, brewer, achieved, style, OG, FG, IBU, EBC, ABV, malts, hops, yeasts; a row of filters and sorting by clicking the header. The eraser button clears all the filters.</li>
-          <li><b>Card view</b>: display as cards with the colour of the beer.</li>
+          <li><b>Card view</b>: display as cards; the <b>OpenMaltForge mug</b> takes the colour of the beer. The <b>portrait / landscape</b> switch (same design as the theme switch, with portrait and landscape icons), next to the view button, shows the cards in width: the mug on the left, the same values on the right, the icons at the top (choice remembered). A <b>click on a card</b> opens the recipe sheet (read-only); the <b>pencil ✎</b>, among the icons that appear when hovering over the card, opens it in Design. The fields of the cards are read-only.</li>
           <li><b>Brew number</b>: <code>year#rank</code> (e.g. <code>2026#12</code>), rank by brewing date among the recipes of the year, imported recipes excluded. It appears on the labels and in the HTML.</li>
         </ul>
         <h3 id="bi-import">Importing a recipe</h3>
@@ -499,7 +500,7 @@
           <li><b>Styles</b>: the 123 BJCP 2021 styles with description, ranges (IBU, SRM, OG, FG, ABV) and water profiles; <b>＋ Style</b> to add one. “Specialty” styles without ranges (OG, FG, IBU, SRM, ABV: 21B, 27, 28 to 34) get, for each missing range, the lowest and highest values of all styles, so the summary and the calculation stay consistent.</li>
         </ul>
         <h3 id="b-filtres">Filters</h3>
-        <p>Each column has its own filter box, just under the header. Several filters add up: a row is shown only if it meets all of them. The <b>eraser</b> button at the end of the row clears all filters and goes back to sorting by name. On a numeric column (EBC, alpha, attenuation, price, stock, ions, style ranges…), the filter accepts a mathematical expression; <i>x</i> stands for the column value:</p>
+        <p>Each column has its own filter box, just under the header. Several filters add up: a row is shown only if it meets all of them. The <b>eraser</b> button at the end of the row clears all filters and goes back to sorting by name. The Library <b>Style</b> filter works like the style in Design: drop-down list on click, or at least 3 letters to filter, then arrows and <kbd>Enter</kbd> or click; the filter applies when a style is chosen, and emptying the box removes it. On a numeric column (EBC, alpha, attenuation, price, stock, ions, style ranges…), the filter accepts a mathematical expression; <i>x</i> stands for the column value:</p>
         <table>
           <tr><th>Expression</th><th>Rows shown</th></tr>
           <tr><td><code>pils</code></td><td>text column: the value contains “pils” (ignoring case and accents)</td></tr>
@@ -540,11 +541,13 @@
         <h2 id="etiquettes">Labels</h2>
         <figure>
           <img src="img/en/etiquettes.jpg" alt="Labels screen" />
-          <figcaption>Labels: settings at the top, preview of the A4 sheet in the centre, formats on the right.</figcaption>
+          <figcaption>Labels: settings and preview of the A4 sheet on the left, formats on the right.</figcaption>
         </figure>
         <ul>
           <li><b>Formats</b> (right-hand column): bands, rectangular and round labels, caps, neck labels, illustrated templates (gig poster, saloon, vinyl, reggae, romantic, soul, punk…), with their dimensions and the number per A4 sheet.</li>
-          <li><b>QR Code text</b> (an address or free text), <b>Volume (cl)</b>, <b>Number</b> of labels, colours of the <b>frame</b>, the <b>font</b> and the <b>background</b>.</li>
+          <li><b>QR Code text</b> (an address or free text), <b>Volume (cl)</b>, colours of the <b>frame</b>, the <b>font</b> and the <b>background</b>.</li>
+          <li><b>Margins</b>: 10 mm at the top and 6 mm at the bottom of the sheet (printers’ non-printable area), 6 mm on the sides, 1 mm between two labels. The sheet is always filled to the maximum, centred between the margins.</li>
+          <li><b>Label text</b> (notebook and pen icon, at the end of the settings row): a window shows the text lines of the label — malts, hops and yeasts, brew date, bottling date, style — prefilled from the recipe (a brew or bottling date not entered in Design has no line on the label). Edit them freely, for example to shorten “Weyermann Extra Pale Premium” to “Pale Ale”; an emptied line is no longer printed, and the ↺ button restores the calculated text. The edited text is saved with the recipe (database and Library).</li>
           <li><b>Font</b>: drop-down list where each font is shown in its own style; type a few letters to filter, arrows and <kbd>Enter</kbd> to choose. The <b>A↑ / A↓</b> buttons enlarge or reduce the text.</li>
           <li>The label logo is chosen in Settings › Label logo. The brew number is calculated automatically.</li>
           <li><b>Print / PDF</b>: prints the sheet (or saves it as PDF).</li>
@@ -601,6 +604,7 @@
         </figure>
         <ul>
           <li><b>Shopping list when loading a recipe</b>: Ask (window at each loading from the library), Always empty and recalculate, or Always keep.</li>
+          <li><b>Automatic filling of new recipes</b>: off by default, <b>＋ New recipe</b> creates an empty recipe; on, it is prefilled at random with malts, hops and a yeast from your databases, adjusted to the targets.</li>
           <li><b>Auto-save</b>: on or off, and delay in minutes (0 = after each change). When it is off, only the “Save” button writes to the database.</li>
           <li>Interface <b>language</b>: French, English, Spanish, Italian, Portuguese. The whole interface is translated, including the prompt of the “To look up” section and this documentation (in languages other than French, the screenshots show the English interface).</li>
           <li><b>Export the database…</b>: downloads a copy <code>YYYYMMDD_openmaltforge.sqlite</code> of the displayed state.</li>

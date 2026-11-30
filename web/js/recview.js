@@ -1,32 +1,13 @@
 /* Fiche recette (popup « Consulter ») : page soignée en lecture seule construite à partir de la bibliothèque */
 const rvT = (h, rows, cls) =>
   `<table class="rvt${cls ? ' ' + cls : ''}"><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${rows.join('')}</table>`;
-function rvHtml(b) {
-  const R = b.recipe || {},
-    E = S.kv.equip;
-  let c = { og: 0, fg: 0, ibu: 0, ebc: 0, abv: 0, ibus: [] };
-  try {
-    withRec(b, () => {
-      c = compute();
-    });
-  } catch (e) {}
-  if (b.est) c = { ...c, ...Object.fromEntries(Object.entries(b.est).filter(([k, v]) => v != null)) };
+/* lignes des tableaux de la fiche (malts, houblons, levures, ingrédients, paliers) — 6.14.4 : partagées avec la fenêtre
+   « œil » des sections repliées de la Conception */
+function rvRows(R, c) {
   const tm = (R.malts || []).reduce((a, x) => a + (+x.g || 0), 0),
-    ibus = c.ibus || [],
+    ibus = (c && c.ibus) || [],
     miss = (t, n) =>
       n && !find(t, n) ? ' <span class="rvw" title="Absent de la base d’ingrédients">hors base</span>' : '';
-  const tile = (l, v, u) => `<div class="rvk"><b>${v}</b>${u ? `<small>${u}</small>` : ''}<span>${l}</span></div>`;
-  const eff = R.impd && R.impd.eff ? R.impd.eff : E.eff;
-  const meta = [
-    b.style ? hh(String(b.style).replace(/^\d+[A-Za-z]?\s+/, '')) : '',
-    b.brasseur ? '👤 ' + hh(b.brasseur) : '',
-    R.date ? '📅 ' + fd(R.date) : '',
-    R.embou ? '🍾 Embouteillée le ' + fd(R.embou) : '',
-    R.imp ? '<span class="rvi">🔒 Importée de ' + hh((R.impd && R.impd.src) || 'Beer.xml') + '</span>' : ''
-  ]
-    .filter(Boolean)
-    .map(x => `<span>${x}</span>`)
-    .join('');
   const malts = (R.malts || []).map(
     (m, i) =>
       `<tr><td class="n">${i + 1}</td><td>${hh(m.n)}${miss('malts', m.n)}</td><td class="r">${tm ? nf((m.g / tm) * 100, 0) + ' %' : '–'}</td><td class="r">${nf(m.g / 1000, 3)} kg</td></tr>`
@@ -49,6 +30,31 @@ function rvHtml(b) {
       r =>
         `<tr><td>${hh(r.k)}</td><td class="r">${nf(r.t, 0)} °C</td><td class="r">${r.m === '' || r.m == null ? '–' : r.m + ' min'}</td></tr>`
     );
+  return { tm, malts, hops, ys, ings, mash };
+}
+function rvHtml(b) {
+  const R = b.recipe || {},
+    E = S.kv.equip;
+  let c = { og: 0, fg: 0, ibu: 0, ebc: 0, abv: 0, ibus: [] };
+  try {
+    withRec(b, () => {
+      c = compute();
+    });
+  } catch (e) {}
+  if (b.est) c = { ...c, ...Object.fromEntries(Object.entries(b.est).filter(([k, v]) => v != null)) };
+  const { tm, malts, hops, ys, ings, mash } = rvRows(R, c);
+  const tile = (l, v, u) => `<div class="rvk"><b>${v}</b>${u ? `<small>${u}</small>` : ''}<span>${l}</span></div>`;
+  const eff = R.impd && R.impd.eff ? R.impd.eff : E.eff;
+  const meta = [
+    b.style ? hh(String(b.style).replace(/^\d+[A-Za-z]?\s+/, '')) : '',
+    b.brasseur ? '👤 ' + hh(b.brasseur) : '',
+    R.date ? '📅 ' + fd(R.date) : '',
+    R.embou ? '🍾 Embouteillée le ' + fd(R.embou) : '',
+    R.imp ? '<span class="rvi">🔒 Importée de ' + hh((R.impd && R.impd.src) || 'Beer.xml') + '</span>' : ''
+  ]
+    .filter(Boolean)
+    .map(x => `<span>${x}</span>`)
+    .join('');
   const sec = (ic, t, body, cls) =>
     body ? `<section class="rvs${cls ? ' ' + cls : ''}"><h3><i>${ic}</i>${t}</h3>${body}</section>` : '';
   const kg = tm / 1000;

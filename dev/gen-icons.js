@@ -23,6 +23,9 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(PKG, 'package.json'), 'utf8
 const NAMES = {
   lock: 'lock',
   pdf: 'file-text' /* 6.12.0 : bibliothèque, recette en PDF */,
+  notepen: 'notebook-pen' /* 6.14.0 : étiquettes, texte modifiable */,
+  portrait: 'rectangle-vertical' /* 6.14.9 : bibliothèque, cartes en portrait */,
+  paysage: 'rectangle-horizontal' /* 6.14.9 : bibliothèque, cartes en paysage */,
   fexport: 'file-output' /* 6.12.0 : bibliothèque, export beer.xml */,
   thermometer: 'thermometer',
   login: 'log-in',

@@ -284,12 +284,13 @@
           <li><b>Voyant « Base : openmaltforge »</b> (nom de la base ouverte, sans « .sqlite ») : vert quand tout est enregistré. En cas de problème (programme fermé, écriture refusée), un avertissement orange s’affiche ; un clic relance l’enregistrement.</li>
           <li><b>Zone de notifications</b> (sous le menu) : messages temporaires en vert (enregistrement, calcul), erreurs en rouge, avertissements persistants en orange (par exemple un ratio d’empâtage trop élevé pour la cuve). Plusieurs messages s’affichent côte à côte.</li>
           <li><b>Thème</b> : l’interrupteur soleil / lune, en haut à droite, passe du thème sombre au thème clair ; le choix est mémorisé.</li>
-          <li><b>Pied de page</b> : licence (GNU GPL v3, cliquer pour lire le texte) et numéro de version.</li>
+          <li><b>Pied de page</b> : licence (GNU GPL v3, cliquer pour lire le texte) et numéro de version ; toujours visible en bas de la fenêtre.</li>
         </ul>
 
         <h2 id="conception">Conception d’une recette</h2>
         <p>L’écran <b>Conception</b> rassemble la recette en cours. Tout est recalculé à chaque saisie.</p>
         <p>Un <b>double-clic sur le titre</b> d’une section la <b>replie</b>, elle seule : il ne reste que son titre, suivi d’un <b>chevron</b> qui signale qu’elle est repliée, et son trait jaune, sur la même largeur ; ses boutons (＋…) n’apparaissent qu’une fois la section dépliée. Un double-clic sur le titre d’un <b>radar</b> (Houblons, Malts, Levure) replie toute la <b>ligne des radars</b>. Un nouveau double-clic déplie ; le choix est mémorisé.</p>
+        <p>Au bout du titre d’une section repliée (sauf les radars), l’icône <b>œil</b> ouvre une petite fenêtre, accrochée au bouton, qui montre ses valeurs en lecture seule : pastilles sur une ligne pour le <b>Bilan de la recette</b> (nom au-dessus, valeur dans le carré), tableaux de la fiche de la Bibliothèque pour les <b>Malts</b>, <b>Houblons</b> et <b>Levures</b>, courbe de température (comme sur la feuille de brassage) pour les <b>Paliers d’empâtage</b>, tableau des valeurs pour les autres sections. Elle s’ouvre au clic sur l’œil (jaune) ou après <b>1 seconde de survol</b> ; le reste de l’écran est alors <b>flouté</b>, et la courbe prend les couleurs du thème (clair ou sombre). Un clic en dehors (ou <kbd>Échap</kbd>) la ferme.</p>
 
         <h3 id="c-recette">Recette et cibles</h3>
         <ul>
@@ -311,7 +312,7 @@
               <li><b>Messages d’erreur</b> (en rouge) : cibles vides ; DI hors de 1,010 à 1,200 ou IBU nuls ; aucun malt reconnu dans la base (ou poids nul) ; aucun houblon contributif (nom inconnu, poids ou temps nul, ou tous les usages à coefficient 0). Dans ces cas, la recette n’est pas modifiée.</li>
             </ul>
           </li>
-          <li><b>＋ Nouvelle recette</b> : crée une nouvelle recette ; les cibles et le ratio reprennent les valeurs par défaut des Paramètres et la liste de courses est vidée. Les tableaux sont remplis <b>au hasard</b> depuis vos bases : un malt de base (EBC ≤ 10) et deux autres malts, deux houblons (amérisant 60 min, aromatique 10 min) et une levure ; les quantités sont ensuite <b>ajustées aux cibles</b> (DI, IBU) comme avec le bouton Calculer. La date de brassage reste vide.</li>
+          <li><b>＋ Nouvelle recette</b> : crée une nouvelle recette ; les cibles et le ratio reprennent les valeurs par défaut des Paramètres et la liste de courses est vidée. Par défaut, la recette est <b>vide</b> (ni malt, ni houblon, ni levure). Si le réglage <b>Remplissage automatique des nouvelles recettes</b> est activé (Paramètres › Réglages), les tableaux sont remplis <b>au hasard</b> depuis vos bases : un malt de base (EBC ≤ 10) et deux autres malts, deux houblons (amérisant 60 min, aromatique 10 min) et une levure ; les quantités sont ensuite <b>ajustées aux cibles</b> (DI, IBU) comme avec le bouton Calculer. La date de brassage reste vide.</li>
           <li><b>Radars aromatiques</b> des malts, houblons et levures : profil de la recette, valeur affichée au survol d’un point, agrandissement au clic (Échap pour fermer), export en image avec les boutons <b>PNG</b> (fond sombre ou clair).</li>
         </ul>
 
@@ -369,7 +370,7 @@
           <figcaption>Bilan : chaque paramètre est placé sur un curseur coloré (vert = dans la plage du style, orange / rouge = en dehors).</figcaption>
         </figure>
         <p>
-          Densité initiale, IBU (juste dessous, les deux curseurs déplaçables), densité finale, atténuation, floculation, couleur (EBC / SRM), alcool, rapports IBU / DI et RBR, avec la
+          Densité initiale, IBU (juste dessous, les deux curseurs déplaçables), densité finale, alcool, rapports IBU / DI et RBR, avec la
           plage attendue pour le style choisi, puis la couleur estimée de la bière.
         </p>
         <p><b>Curseurs déplaçables</b> : les curseurs <b>DI</b> et <b>IBU</b> ont une petite <b>poignée ronde</b> au-dessus. Glissez-la avec la souris : la <b>DI cible</b> ou l’<b>IBU cible</b> varie comme la valeur du curseur (le champ suit en direct) ; au relâchement, la recette est recalculée comme avec le bouton <b>Calculer</b> et le curseur reste où vous l’avez lâché. Les autres curseurs sont des indicateurs, ils ne se déplacent pas.</p>
@@ -459,11 +460,11 @@
         </figure>
         <ul>
           <li>« Sauvegarder » dans la Conception enregistre la recette en cours dans la bibliothèque (mise à jour si elle y est déjà).</li>
-          <li><b>Liste de courses au chargement</b> : quand une recette est ouverte depuis la bibliothèque (crayon, carte ou copie) et que la liste de courses n’est pas vide, une fenêtre demande s’il faut la <b>vider et la recalculer</b> pour cette recette (« Oui ») ou la <b>garder telle quelle</b> (« Non »). La case « Ne plus afficher cette fenêtre » retient la réponse ; le réglage « Liste de courses au chargement d’une recette » (Paramètres › Réglages) permet de changer d’avis.</li>
+          <li><b>Liste de courses au chargement</b> : quand une recette est ouverte depuis la bibliothèque (crayon ou copie) et que la liste de courses n’est pas vide, une fenêtre demande s’il faut la <b>vider et la recalculer</b> pour cette recette (« Oui ») ou la <b>garder telle quelle</b> (« Non »). La case « Ne plus afficher cette fenêtre » retient la réponse ; le réglage « Liste de courses au chargement d’une recette » (Paramètres › Réglages) permet de changer d’avis.</li>
           <li><b>PDF</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>) : crée le PDF de la recette (feuille de brassage au visuel « Classique », format A4), enregistré dans le dossier des téléchargements sous le nom de la recette. <b>Export beer.xml</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M4.226 20.925A2 2 0 0 0 6 22h12a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v3.127"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m5 11-3 3"/><path d="m5 17-3-3h10"/></svg>) : enregistre la recette au format <code>beer.xml</code> (BeerXML 1.0), lisible par BeerSmith, Brewfather… et par l’import d’OpenMaltForge.</li>
           <li><b>Crayon</b> : ouvre la recette dans la Conception. <b>Croix</b> : la supprime (après confirmation).</li>
           <li>Colonnes : nom, brasseur, réalisé, style, DI, DF, IBU, EBC, ABV, malts, houblons, levures ; une ligne de filtres et le tri par clic sur l’en-tête. Le bouton gomme efface tous les filtres.</li>
-          <li><b>Vue cartes</b> : affichage en fiches avec la couleur de la bière.</li>
+          <li><b>Vue cartes</b> : affichage en fiches ; la <b>chope d’OpenMaltForge</b> y prend la couleur de la bière. Le sélecteur <b>portrait / paysage</b> (même dessin que celui du thème, avec les icônes portrait et paysage), à côté du bouton de vue, présente les cartes en largeur : la chope à gauche, les mêmes paramètres à droite, les icônes en haut (choix mémorisé). Un <b>clic sur une carte</b> ouvre la fiche de la recette (lecture seule) ; le <b>crayon ✎</b>, parmi les icônes qui apparaissent au survol de la carte, l’ouvre dans la conception. Les champs des cartes sont en lecture seule.</li>
           <li><b>Numéro de brassin</b> : <code>année#rang</code> (ex. <code>2026#12</code>), rang par date de brassage parmi les recettes de l’année, recettes importées exclues. Il apparaît sur les étiquettes et dans le HTML.</li>
         </ul>
         <h3 id="bi-import">Importer une recette</h3>
@@ -499,7 +500,7 @@
           <li><b>Styles</b> : les 123 styles BJCP 2021 avec description, plages (IBU, SRM, OG, FG, ABV) et profils d’eau ; <b>＋ Style</b> pour en ajouter un. Les styles « spéciaux » sans plages (DI, DF, IBU, SRM, ABV : 21B, 27, 28 à 34) reçoivent, pour chaque plage manquante, la valeur la plus basse et la plus haute de tous les styles, pour que le bilan et le calcul restent cohérents.</li>
         </ul>
         <h3 id="b-filtres">Filtres</h3>
-        <p>Chaque colonne a son champ de filtre, juste sous l’en-tête. Plusieurs filtres se cumulent : une ligne n’est affichée que si elle les respecte tous. Le bouton <b>gomme</b>, en bout de ligne, efface tous les filtres et revient au tri par nom. Sur une colonne de nombres (EBC, alpha, atténuation, prix, stock, ions, plages des styles…), le filtre accepte une expression mathématique ; <i>x</i> désigne la valeur de la colonne :</p>
+        <p>Chaque colonne a son champ de filtre, juste sous l’en-tête. Plusieurs filtres se cumulent : une ligne n’est affichée que si elle les respecte tous. Le bouton <b>gomme</b>, en bout de ligne, efface tous les filtres et revient au tri par nom. Le filtre <b>Style</b> de la Bibliothèque fonctionne comme le style de la Conception : liste déroulante au clic, ou au moins 3 lettres pour filtrer, puis flèches et <kbd>Entrée</kbd> ou clic ; le filtre s’applique au choix du style, et un champ vidé le retire. Sur une colonne de nombres (EBC, alpha, atténuation, prix, stock, ions, plages des styles…), le filtre accepte une expression mathématique ; <i>x</i> désigne la valeur de la colonne :</p>
         <table>
           <tr><th>Expression</th><th>Lignes affichées</th></tr>
           <tr><td><code>pils</code></td><td>colonne de texte : la valeur contient « pils » (sans tenir compte des majuscules ni des accents)</td></tr>
@@ -540,11 +541,13 @@
         <h2 id="etiquettes">Étiquettes</h2>
         <figure>
           <img src="img/etiquettes.jpg" alt="Écran Étiquettes" />
-          <figcaption>Étiquettes : réglages en haut, aperçu de la planche A4 au centre, formats à droite.</figcaption>
+          <figcaption>Étiquettes : réglages et aperçu de la planche A4 à gauche, formats à droite.</figcaption>
         </figure>
         <ul>
           <li><b>Formats</b> (colonne de droite) : bandeaux, étiquettes rectangulaires, rondes, capsules, collerettes, modèles illustrés (affiche de concert, saloon, vinyle, reggae, romantique, soul, punk…), avec leurs dimensions et le nombre par feuille A4.</li>
-          <li><b>Texte du QR Code</b> (une adresse ou un texte libre), <b>Volume (cl)</b>, <b>Nombre</b> d’étiquettes, couleurs du <b>cadre</b>, de la <b>police</b> et du <b>fond</b>.</li>
+          <li><b>Texte du QR Code</b> (une adresse ou un texte libre), <b>Volume (cl)</b>, couleurs du <b>cadre</b>, de la <b>police</b> et du <b>fond</b>.</li>
+          <li><b>Marges</b> : 10 mm en haut et 6 mm en bas de la feuille (zone non imprimable des imprimantes), 6 mm sur les côtés, 1 mm entre deux étiquettes. La planche est toujours remplie au maximum, centrée entre les marges.</li>
+          <li><b>Texte de l’étiquette</b> (icône carnet et stylo, au bout de la ligne des réglages) : une fenêtre présente les lignes de texte de l’étiquette — malts, houblons et levures, date de brassage, date d’embouteillage, style — préremplies d’après la recette (une date de brassage ou d’embouteillage non saisie dans la Conception n’a pas de ligne sur l’étiquette). Modifiez-les librement, par exemple pour raccourcir « Weyermann Extra Pale Premium » en « Pale Ale » ; une ligne vidée n’est plus imprimée, et le bouton ↺ rétablit le texte calculé. Le texte modifié est enregistré avec la recette (base de données et Bibliothèque).</li>
           <li><b>Police</b> : liste déroulante où chaque police est affichée dans son propre style ; tapez quelques lettres pour filtrer, flèches et <kbd>Entrée</kbd> pour choisir. Les boutons <b>A↑ / A↓</b> agrandissent ou réduisent le texte.</li>
           <li>Le logo des étiquettes se choisit dans Paramètres › Logo des étiquettes. Le numéro de brassin est calculé automatiquement.</li>
           <li><b>Imprimer / PDF</b> : impression de la planche (ou enregistrement en PDF).</li>
@@ -601,6 +604,7 @@
         </figure>
         <ul>
           <li><b>Liste de courses au chargement d’une recette</b> : Demander (fenêtre à chaque chargement depuis la bibliothèque), Toujours vider et recalculer, ou Toujours garder.</li>
+          <li><b>Remplissage automatique des nouvelles recettes</b> : désactivé par défaut, <b>＋ Nouvelle recette</b> crée une recette vide ; activé, elle est préremplie au hasard avec des malts, des houblons et une levure de vos bases, ajustés aux cibles.</li>
           <li><b>Sauvegarde automatique</b> : activée ou non, et délai en minutes (0 = après chaque modification). Désactivée, seul le bouton « Sauvegarder » écrit dans la base.</li>
           <li><b>Langue</b> de l’interface : français, anglais, espagnol, italien, portugais. Toute l’interface est traduite, y compris le prompt de la section « À rechercher » et cette documentation (dans les autres langues que le français, les captures montrent l’interface en anglais).</li>
           <li><b>Exporter la base…</b> : télécharge une copie <code>AAAAMMJJ_openmaltforge.sqlite</code> de l’état affiché.</li>

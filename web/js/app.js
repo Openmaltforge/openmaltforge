@@ -718,6 +718,7 @@ const reglagesPanel = () => {
     on = E.autoOn !== false;
   return `<div class="panel" id="regp"><h3>Réglages</h3>
 <div class="rgrow"><label class="sw" title="Activer / désactiver la sauvegarde automatique"><input type="checkbox" id="autoon"${on ? ' checked' : ''}><span class="sl"></span></label><span class="ul">Sauvegarde automatique</span><span class="rgin"><input type="number" min="0" step="1" id="automin" value="${Math.max(0, Math.floor(+E.autoMin) || 0)}"${on ? '' : ' readonly'}> min</span></div>
+<div class="rgrow"><label class="sw" title="Activer / désactiver le remplissage automatique des nouvelles recettes"><input type="checkbox" id="autofill"${E.autoFill ? ' checked' : ''}><span class="sl"></span></label><span class="ul">Remplissage automatique des nouvelles recettes</span></div>
 <div class="rgrow"><span class="ul">Liste de courses au chargement d’une recette</span><select id="courauto">${[
     ['', 'Demander'],
     ['oui', 'Toujours vider et recalculer'],
@@ -728,6 +729,19 @@ const reglagesPanel = () => {
 <div class="rgrow"><span class="ul">Langue</span><select id="langsel">${LANGS.map(([c, n]) => `<option value="${c}"${c === LANG ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
 <div class="rgrow rgdb"><span class="ul"><b>Base de données :</b> <span id="dbinfo">Lecture du fichier…</span></span><span class="rgbtns"><button id="dbexp" title="Télécharger une copie de la base SQLite (état actuel, modifications non enregistrées comprises)">⬇ Exporter la base…</button><button id="dbchg" title="Remplacer la base par le contenu d’un autre fichier .sqlite (une copie de la base actuelle est conservée)">📂 Changer de base…</button><button id="dbnew" title="Créer une nouvelle base de données dans le dossier d’OpenMaltForge et l’ouvrir">＋ Créer une base de données…</button></span></div></div>`;
 };
+/* 6.14.8 : vue cartes de la Bibliothèque — sélecteur portrait / paysage (mémorisé) ; 6.14.9 : même sélecteur que le thème */
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('#bland') || !S.kv) return;
+  S.kv.equip.bland = !S.kv.equip.bland;
+  save();
+  biblio();
+});
+/* 6.14.3 : ＋ Nouvelle recette remplie au hasard (malts, houblons, levure) seulement si activé ; désactivé par défaut */
+document.addEventListener('change', e => {
+  if (!e.target || e.target.id !== 'autofill' || !S.kv) return;
+  S.kv.equip.autoFill = e.target.checked;
+  save();
+});
 document.addEventListener('change', e => {
   const t = e.target;
   if (!t || !S.kv || (t.id !== 'autoon' && t.id !== 'automin')) return;
@@ -2425,29 +2439,8 @@ function refresh() {
     $('#al' + i).textContent = d ? ((d.alpha_min + d.alpha_max) / 2).toFixed(1) : '?';
     $('#ib' + i).textContent = c.ibus[i].toFixed(1);
   });
-  const st = find('styles', R.style) || {};
-  const rt = ratios(c),
-    gm = st.og_min ? ((st.og_min + st.og_max) / 2 - 1) * 1000 : 0,
-    ra = gm ? st.ibu_min / gm : undefined,
-    rb = gm ? st.ibu_max / gm : undefined;
   $('#bilan').innerHTML =
-    [
-      ['Densité initiale (DI)', c.og, st.og_min, st.og_max, 3, 'og'],
-      ['IBU (Tinseth)', c.ibu, st.ibu_min, st.ibu_max, 1, 'ibu'] /* 6.7.1 : sous la DI (les deux curseurs déplaçables) */,
-      ['Densité finale obtenue', c.fg, st.fg_min, st.fg_max, 3],
-      ['Atténuation levure' + (R.yeasts.length > 1 ? ' (moy.)' : '') + ' %', c.att, c.attMin, c.attMax, 0],
-      [
-        'Floculation' + (R.yeasts.length > 1 ? ' (moy.)' : '') + ' %',
-        c.floc === null ? 0 : c.floc,
-        c.flocMin,
-        c.flocMax,
-        0
-      ],
-      ['Couleur (EBC)', c.ebc, st.srm_min * 1.97, st.srm_max * 1.97, 0],
-      ['Alcool (% vol.)', c.abv, st.abv_min, st.abv_max, 1],
-      ['IBU / DI', rt.ibudi, ra, rb, 2],
-      ['RBR', rt.rbr, ra, rb, 2]
-    ]
+    bilanRows(R, c)
       .map(
         ([l, v, a, b, d, k]) =>
           `<div class="bi"><div class="bl"><span>${l}</span><b>${v.toFixed(d)}</b></div>${bar(v, a, b, k)}<small>attendu : ${a == null || isNaN(a) ? '-' : +(+a).toFixed(3) + '–' + +(+b).toFixed(3)}</small></div>`
@@ -2465,6 +2458,24 @@ function refresh() {
     radar('Malts', MA, aroma('malts', MA), rw, rh, '#F5D63D') +
     radar('Levure', YA, aroma('yeasts', YA), rw, rh, '#D0872E');
   pngBtns($('#radars'));
+}
+/* lignes du Bilan de la recette : [libellé, valeur, attendu mini, maxi, décimales, curseur déplaçable] (6.14.4 : partagées
+   avec la fenêtre « œil » d'une section repliée) */
+function bilanRows(R, c) {
+  const st = find('styles', R.style) || {};
+  const rt = ratios(c),
+    gm = st.og_min ? ((st.og_min + st.og_max) / 2 - 1) * 1000 : 0,
+    ra = gm ? st.ibu_min / gm : undefined,
+    rb = gm ? st.ibu_max / gm : undefined;
+  return [
+      ['Densité initiale (DI)', c.og, st.og_min, st.og_max, 3, 'og'],
+      ['IBU (Tinseth)', c.ibu, st.ibu_min, st.ibu_max, 1, 'ibu'] /* 6.7.1 : sous la DI (les deux curseurs déplaçables) */,
+      ['Densité finale obtenue', c.fg, st.fg_min, st.fg_max, 3],
+      /* 6.14.6 : plus d'atténuation, de floculation ni de couleur (EBC) : la couleur est dans « Couleur de la bière » */
+      ['Alcool (% vol.)', c.abv, st.abv_min, st.abv_max, 1],
+      ['IBU / DI', rt.ibudi, ra, rb, 2],
+      ['RBR', rt.rbr, ra, rb, 2]
+  ];
 }
 /* Bases de données */
 function dl(name, data, type) {
@@ -3920,7 +3931,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.13.0',
+const VER = '6.14.12',
   MASH = [
     'Palier Saccharification',
     'Palier I',
@@ -4565,14 +4576,17 @@ function biblio() {
       hops: 'Houblons',
       yeasts: 'Levures'
     },
+    /* 6.14.7 : filtre Style = même liste déroulante / autocomplétion que le style de la Conception (styApply, fddOpen) */
     bfi = c =>
-      `<input class="fi" data-bf="${c}" value="${esc((FLT.biblio || {})[c] || '')}" placeholder="${cv ? BFL[c] : 'filtrer…'}" title="Filtrer : ${BFL[c]}${c === 'embou' ? ' (1 ou oui = coche verte ; 0 ou non = sans coche)' : ''}" autocomplete="off">`,
+      c === 'style'
+        ? `<span class="fselr bfsty"><select class="ssel" hidden><option value=""></option>${S.styles.map(s => `<option${s.name === (FLT.biblio || {}).style ? ' selected' : ''}>${hh(s.name)}</option>`).join('')}</select><input class="fi sin" data-bf="style" data-ph="${esc(cv ? BFL.style : 'filtrer…')}" value="${esc((FLT.biblio || {}).style || '')}" placeholder="${cv ? BFL.style : 'filtrer…'}" title="Filtrer : ${BFL.style} — liste déroulante ou saisie avec autocomplétion (3 lettres min.)" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false"></span>`
+        : `<input class="fi" data-bf="${c}" value="${esc((FLT.biblio || {})[c] || '')}" placeholder="${cv ? BFL[c] : 'filtrer…'}" title="Filtrer : ${BFL[c]}${c === 'embou' ? ' (1 ou oui = coche verte ; 0 ou non = sans coche)' : ''}" autocomplete="off">`,
     bfx = `<button class="fx" id="bfclr" title="Effacer tous les filtres et revenir au tri par nom croissant"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M16.2 3.8l4 4a1.6 1.6 0 010 2.3L11 19.3H6.6L3.8 16.5a1.6 1.6 0 010-2.3l10.1-10.4a1.6 1.6 0 012.3 0z"/><path d="M8.5 9.3l6.2 6.2M10.5 19.3H21"/></svg></button>`,
     bfRow = `<tr class="flt"><th>${bfi('name')}</th><th>${bfi('brasseur')}</th><th class="ckc">${bfi('embou')}</th><th>${bfi('style')}</th><th>${bfi('og')}</th><th>${bfi('fg')}</th><th>${bfi('ibu')}</th><th>${bfi('ebc')}</th><th>${bfi('abv')}</th><th>${bfi('malts')}</th><th>${bfi('hops')}</th><th>${bfi('yeasts')}</th><th>${bfx}</th></tr>`,
     bfBar = `<div class="bflt noprint">${BFC.map(bfi).join('')}${bfx}</div>`;
   const th = (c, l, x) =>
     `<th class="srt${x || ''}" data-sort="${c}"${c === 'embou' ? ' title="Coche verte = date de brassage renseignée"' : ''}>${l}${arrow('biblio', c)}</th>`;
-  main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>Bibliothèque de recettes (${fa.length ? L.length + ' / ' : ''}${S.biblio.length})<button id="bview" title="Basculer entre la vue liste et la vue cartes">${cv ? '☰ Vue liste' : '▦ Vue cartes'}</button><label class="btn">Import beer.xml<input type="file" id="bximp" accept=".xml,.beerxml,text/xml" multiple hidden></label><label class="btn" title="Importer une recette depuis un PDF (Brewfather, BeerSmith)">Import PDF<input type="file" id="pdfimp" accept=".pdf,application/pdf" multiple hidden></label></h3>${cv ? bxCards(L, bfBar) : ''}<div class="scr"${cv ? ' style="display:none"' : ''}><table class="db lib"><colgroup><col class="c-nm"><col class="c-br"><col class="c-ok"><col class="c-st"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-l"><col class="c-l"><col class="c-l"><col></colgroup>${cv ? '' : bfRow}<tr class="hd">${th('name', 'Nom')}${th('brasseur', 'Brasseur')}${th('embou', 'Réalisé', ' ckc')}${th('style', 'Style')}${th('og', 'DI')}${th('fg', 'DF')}${th('ibu', 'IBU')}${th('ebc', 'EBC')}${th('abv', 'ABV %')}${th('malts', 'Malts')}${th('hops', 'Houblons')}${th('yeasts', 'Levures')}<th></th></tr>${rows || '<tr><td colspan="13" style="padding:18px;color:var(--m)">' + (fa.length ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée. Utilisez « Sauvegarder » (en haut à droite) : la recette en cours de conception est ajoutée à la bibliothèque.') + '</td></tr>'}</table></div>${paged ? `<div class="pager noprint">${pgBar('biblio', L.length)}</div>` : ''}</div>`;
+  main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>Bibliothèque de recettes (${fa.length ? L.length + ' / ' : ''}${S.biblio.length})<button id="bview" title="Basculer entre la vue liste et la vue cartes">${cv ? '☰ Vue liste' : '▦ Vue cartes'}</button>${cv ? `<button id="bland" class="thsw blsw${S.kv.equip.bland ? ' dark' : ''}" role="switch" aria-checked="${S.kv.equip.bland ? 'true' : 'false'}" title="${S.kv.equip.bland ? 'Passer les cartes en portrait' : 'Passer les cartes en paysage'}"><span class="thk"></span>${ic('paysage').replace('<svg class="', '<svg class="thmo ')}${ic('portrait').replace('<svg class="', '<svg class="thsu ')}</button>` : ''}<label class="btn">Import beer.xml<input type="file" id="bximp" accept=".xml,.beerxml,text/xml" multiple hidden></label><label class="btn" title="Importer une recette depuis un PDF (Brewfather, BeerSmith)">Import PDF<input type="file" id="pdfimp" accept=".pdf,application/pdf" multiple hidden></label></h3>${cv ? bxCards(L, bfBar) : ''}<div class="scr"${cv ? ' style="display:none"' : ''}><table class="db lib"><colgroup><col class="c-nm"><col class="c-br"><col class="c-ok"><col class="c-st"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-l"><col class="c-l"><col class="c-l"><col></colgroup>${cv ? '' : bfRow}<tr class="hd">${th('name', 'Nom')}${th('brasseur', 'Brasseur')}${th('embou', 'Réalisé', ' ckc')}${th('style', 'Style')}${th('og', 'DI')}${th('fg', 'DF')}${th('ibu', 'IBU')}${th('ebc', 'EBC')}${th('abv', 'ABV %')}${th('malts', 'Malts')}${th('hops', 'Houblons')}${th('yeasts', 'Levures')}<th></th></tr>${rows || '<tr><td colspan="13" style="padding:18px;color:var(--m)">' + (fa.length ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée. Utilisez « Sauvegarder » (en haut à droite) : la recette en cours de conception est ajoutée à la bibliothèque.') + '</td></tr>'}</table></div>${paged ? `<div class="pager noprint">${pgBar('biblio', L.length)}</div>` : ''}</div>`;
   bxScrollInit();
   if (paged) pgFill(main.querySelector('table.lib'), LV.length);
   {
@@ -4658,6 +4672,17 @@ function foldApply() {
       const b = [...h.children].find(x => x.tagName === 'BUTTON' || (x.tagName === 'SPAN' && !x.classList.contains('ic')));
       h.insertBefore(c, b || null);
     } else if (!on && c) c.remove();
+    /* 6.14.4 : œil au bout du titre d'une section repliée (pas les radars) → fenêtre des valeurs en lecture seule */
+    let ey = h.querySelector(':scope > .foldeye');
+    if (on && !ey && h.tagName === 'H3') {
+      ey = document.createElement('button');
+      ey.type = 'button';
+      ey.className = 'foldeye';
+      ey.title = noIc(tx('Afficher les valeurs de la section'));
+      ey.setAttribute('aria-label', ey.title);
+      ey.innerHTML = ic('eye');
+      h.appendChild(ey);
+    } else if (!on && ey) ey.remove();
     if (!h.title) h.title = noIc(tx(h.closest('#radars') ? 'Double-clic : replier / déplier la ligne des radars' : 'Double-clic : replier / déplier la section'));
   });
 }
@@ -4682,6 +4707,118 @@ new MutationObserver(() => {
     foldApply();
   });
 }).observe(document.getElementById('main'), { childList: true, subtree: true });
+/* 6.14.4 : fenêtre « œil » d'une section repliée — accrochée au bouton, valeurs en lecture seule, fermée au clic en dehors
+   (ou Échap, ou nouveau clic sur l'œil). Bilan : pastilles (nom au-dessus, valeur dans le carré) ; Malts, Houblons,
+   Levures : tableaux de la fiche de la Bibliothèque (rvRows) ; Paliers : courbe de la feuille de brassage ; autres
+   sections : copie de leur contenu, champs remplacés par leur valeur, boutons retirés, tableaux au style de la fiche. */
+function foldBody(p) {
+  const R = S.kv.recipe;
+  let c = null;
+  try {
+    c = compute();
+  } catch (e) {}
+  const T = rvRows(R, c || {});
+  if (p.querySelector('#bilan') && c)
+    return `<div class="fvks">${bilanRows(R, c)
+      .map(([l, v, a, b, d]) => `<div class="fvk"><span>${l}</span><div class="rvk"><b>${isFinite(v) ? nf(v, d) : '–'}</b></div></div>`)
+      .join('')}</div>`;
+  if (p.querySelector('[data-add="malts"]')) return T.malts.length ? rvT(['#', 'Malt', '%', 'Poids'], T.malts) : '';
+  if (p.querySelector('[data-add="hops"]'))
+    return T.hops.length ? rvT(['#', 'Houblon', 'Poids', 'Utilisation', 'Temps', 'IBU'], T.hops) : '';
+  if (p.querySelector('[data-add="yeasts"]')) return T.ys.length ? rvT(['Levure', 'Quantité'], T.ys) : '';
+  if (p.querySelector('[data-madd]')) return `<div class="curve">${curveSvg()}</div>`;
+  const k = p.cloneNode(true);
+  k.querySelectorAll(':scope > h3, :scope > h4, button, datalist, [hidden], script').forEach(x => x.remove());
+  k.querySelectorAll('[style*="display:none"], [style*="display: none"]').forEach(x => x.remove());
+  k.querySelectorAll('select').forEach(x => {
+    const o = x.options[x.selectedIndex];
+    x.replaceWith(document.createTextNode(o ? o.textContent : ''));
+  });
+  k.querySelectorAll('input, textarea').forEach(x => {
+    const t = x.type === 'checkbox' || x.type === 'radio' ? (x.checked ? '✔' : '') : x.value;
+    x.replaceWith(document.createTextNode(t));
+  });
+  k.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+  k.querySelectorAll('td.xc').forEach(x => x.remove());
+  k.querySelectorAll('tr').forEach(tr => {
+    const l = tr.lastElementChild;
+    if (l && l.tagName === 'TH' && !l.textContent.trim()) l.remove();
+  });
+  k.querySelectorAll('td.pc, td.un').forEach(x => x.classList.add('r'));
+  k.querySelectorAll('table').forEach(t => t.classList.add('rvt'));
+  return k.innerHTML.trim() && k.textContent.trim() ? k.innerHTML : '';
+}
+function foldPopClose() {
+  const o = document.querySelector('.foldpop');
+  if (o) o.remove();
+  document.querySelectorAll('.foldblur').forEach(x => x.remove());
+  document.removeEventListener('mousedown', foldPopOut, true);
+  document.removeEventListener('keydown', foldPopKey, true);
+}
+function foldPopOut(e) {
+  if (!e.target.closest('.foldpop') && !e.target.closest('.foldeye')) foldPopClose();
+}
+function foldPopKey(e) {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    foldPopClose();
+  }
+}
+function foldPop(b) {
+  const was = document.querySelector('.foldpop');
+  const same = was && was.__b === b;
+  foldPopClose();
+  if (same) return;
+  const p = b.closest('.panel'),
+    h = b.parentElement.cloneNode(true);
+  h.querySelectorAll('button, .foldc, span:not(.ic)').forEach(x => x.remove());
+  const body = foldBody(p);
+  const d = document.createElement('div');
+  d.className = 'foldpop noprint';
+  d.setAttribute('role', 'dialog');
+  d.__b = b;
+  d.innerHTML = `<div class="fph">${h.innerHTML}</div>${body || `<p class="fpe">${tx('Aucune valeur')}</p>`}`;
+  /* 6.14.5 : fond de l'écran flouté derrière la fenêtre (un clic dessus la ferme) */
+  const bl = document.createElement('div');
+  bl.className = 'foldblur noprint';
+  document.body.appendChild(bl);
+  document.body.appendChild(d);
+  const r = b.getBoundingClientRect(),
+    w = d.offsetWidth,
+    ht = d.offsetHeight,
+    ft = (document.getElementById('foot') || { offsetHeight: 0 }).offsetHeight,
+    below = innerHeight - ft - r.bottom - 12,
+    above = r.top - 70;
+  d.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + scrollX + 'px';
+  /* au-dessus du bouton quand la place manque en dessous (pied de page fixe compris) */
+  d.style.top = (ht > below && above > below ? Math.max(8, r.top - ht - 6) : r.bottom + 6) + scrollY + 'px';
+  if (ht > Math.max(below, above)) d.style.maxHeight = Math.max(below, above) + 'px';
+  document.addEventListener('mousedown', foldPopOut, true);
+  document.addEventListener('keydown', foldPopKey, true);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#main .panel.fold > h3 > .foldeye');
+  if (b) {
+    clearTimeout(foldHoverT);
+    foldPop(b);
+  }
+});
+/* 6.14.5 : survol de l'œil pendant 1 s = ouverture de la fenêtre (comme un clic) */
+let foldHoverT = 0;
+document.addEventListener('mouseover', e => {
+  const b = e.target.closest && e.target.closest('#main .panel.fold > h3 > .foldeye');
+  if (!b || b.contains(e.relatedTarget)) return;
+  clearTimeout(foldHoverT);
+  foldHoverT = setTimeout(() => {
+    const o = document.querySelector('.foldpop');
+    if (b.isConnected && b.matches(':hover') && !(o && o.__b === b)) foldPop(b);
+  }, 1000);
+});
+document.addEventListener('mouseout', e => {
+  const b = e.target.closest && e.target.closest('.foldeye');
+  if (b && !b.contains(e.relatedTarget)) clearTimeout(foldHoverT);
+});
 /* 6.9.0 : styles sans fourchette (styles « spéciaux » BJCP : 21B, 27, 28…34) — la valeur basse manquante
    prend la plus basse de tous les styles, la valeur haute manquante la plus haute ; écrit une fois dans la base (styfix2) */
 function styleFix() {
@@ -4772,7 +4909,13 @@ document.addEventListener('click', async e => {
     S.kv.equip.ratio = +S.kv.equip.ratioD || 3 /* ratio d’empâtage par défaut (Paramètres) */;
     S.kv.recipe = D;
     S.kv.equip.courses = [] /* nouvelle recette : liste de courses réinitialisée */;
-    newRandom(D);
+    if (S.kv.equip.autoFill) newRandom(D);
+    else {
+      D.malts = [];
+      D.hops = [];
+      D.yeasts = [];
+      D.ings = [];
+    }
     ensureMash();
     conception();
     /* puis ajustement aux cibles (DI, IBU), comme le bouton Calculer */
@@ -5189,10 +5332,29 @@ document.addEventListener('input', e => {
    (à partir de 3 lettres, 15 propositions au plus), même liste que les polices des étiquettes (fddOpen, labels.js) ;
    le <select data-r="style"> caché reste la source de la valeur. Saisie inconnue : style précédent rétabli. */
 const stySel = i => i.parentNode.querySelector('select.ssel');
+/* filtre Style de la Bibliothèque (6.14.7) : appliqué quand un style est choisi (ou effacé) */
+document.addEventListener('input', e => {
+  const s = e.target;
+  if (!s || !s.matches || !s.matches('.bfsty select.ssel')) return;
+  FLT.biblio = FLT.biblio || {};
+  FLT.biblio.style = s.value;
+  biblio();
+});
 const styText = s => (s.options[s.selectedIndex] || {}).textContent || '';
 function styApply(i) {
   const s = stySel(i),
     v = nrm(i.value.trim());
+  /* filtre Style de la Bibliothèque : champ vidé = plus de filtre ; Échap = filtre inchangé */
+  if (i.dataset.bf && !v) {
+    if (i.dataset.esc) delete i.dataset.esc;
+    else if (s.value) {
+      s.value = '';
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    i.value = styText(s);
+    return;
+  }
   let o = null;
   if (v) {
     const op = [...s.options];
@@ -5226,7 +5388,7 @@ document.addEventListener('focusout', e => {
   if (!i.classList || !i.classList.contains('sin')) return;
   if (FDD && FDD.i === i) fddClose();
   styApply(i);
-  i.placeholder = tx('Choisir ou saisir un style…');
+  if (i.isConnected) i.placeholder = i.dataset.ph ? tx(i.dataset.ph) : tx('Choisir ou saisir un style…');
 });
 document.addEventListener('keydown', e => {
   const i = e.target;
@@ -5242,6 +5404,7 @@ document.addEventListener('keydown', e => {
   } else if (e.key === 'Escape') {
     fddClose();
     i.value = '';
+    if (i.dataset.bf) i.dataset.esc = '1';
     i.blur();
   }
 });
@@ -5734,6 +5897,7 @@ if (typeof document !== 'undefined')
     el &&
     el.tagName === 'INPUT' &&
     !(el.dataset && el.dataset.bf) &&
+    !el.classList.contains('sin') &&
     !el.readOnly &&
     !el.disabled &&
     ![

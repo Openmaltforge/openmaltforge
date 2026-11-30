@@ -284,12 +284,13 @@
           <li><b>Spia «Database: openmaltforge»</b> (nome del database aperto, senza «.sqlite»): verde quando tutto è salvato. In caso di problema (programma chiuso, scrittura rifiutata) compare un avviso arancione; un clic ritenta il salvataggio.</li>
           <li><b>Area delle notifiche</b> (sotto il menu): messaggi temporanei in verde (salvataggio, calcolo), errori in rosso, avvisi persistenti in arancione (per esempio un rapporto d’ammostamento troppo alto per il tino). Più messaggi vengono mostrati uno accanto all’altro.</li>
           <li><b>Tema</b>: l’interruttore sole / luna, in alto a destra, passa dal tema scuro a quello chiaro; la scelta viene ricordata.</li>
-          <li><b>Piè di pagina</b>: licenza (GNU GPL v3, clic per leggere il testo) e numero di versione.</li>
+          <li><b>Piè di pagina</b>: licenza (GNU GPL v3, clic per leggere il testo) e numero di versione; sempre visibile in fondo alla finestra.</li>
         </ul>
 
         <h2 id="conception">Progettare una ricetta</h2>
         <p>La schermata <b>Progettazione</b> raccoglie la ricetta in corso. Tutto viene ricalcolato a ogni inserimento.</p>
         <p>Un <b>doppio clic sul titolo</b> di una sezione <b>comprime</b> solo quella sezione: resta il titolo, seguito da una <b>freccia</b> che indica che è compressa, e la sua linea gialla, alla stessa larghezza; i suoi pulsanti (＋…) compaiono solo a sezione espansa. Un doppio clic sul titolo di un <b>radar</b> (Luppoli, Malti, Lievito) comprime tutta la <b>riga dei radar</b>. Un altro doppio clic la espande; la scelta viene ricordata.</p>
+        <p>In fondo al titolo di una sezione compressa (tranne i radar), l’icona <b>occhio</b> apre una piccola finestra, agganciata al pulsante, che mostra i suoi valori in sola lettura: riquadri su una riga per il <b>Riepilogo della ricetta</b> (nome sopra, valore nel riquadro), tabelle della scheda della Biblioteca per <b>Malti</b>, <b>Luppoli</b> e <b>Lieviti</b>, curva di temperatura del foglio di cotta per le <b>Rampe d'ammostamento</b>, tabella dei valori per le altre sezioni. Si apre al clic sull’occhio (giallo) o dopo <b>1 secondo di passaggio del mouse</b>; il resto dello schermo viene allora <b>sfocato</b> e la curva prende i colori del tema (chiaro o scuro). Un clic fuori (o <kbd>Esc</kbd>) la chiude.</p>
 
         <h3 id="c-recette">Ricetta e obiettivi</h3>
         <ul>
@@ -311,7 +312,7 @@
               <li><b>Messaggi di errore</b> (in rosso): target vuoti; DI fuori da 1,010–1,200 o IBU nulli; nessun malto riconosciuto nel database (o peso nullo); nessun luppolo che contribuisce (nome sconosciuto, peso o tempo nullo, o tutti gli usi con coefficiente 0). In questi casi la ricetta non viene modificata.</li>
             </ul>
           </li>
-          <li><b>＋ Nuova ricetta</b>: crea una nuova ricetta; obiettivi e rapporto riprendono i valori predefiniti delle Impostazioni e la lista della spesa viene svuotata. Le tabelle vengono riempite <b>a caso</b> dai tuoi database: un malto base (EBC ≤ 10) e altri due malti, due luppoli (da amaro 60 min, da aroma 10 min) e un lievito; le quantità vengono poi <b>regolate sugli obiettivi</b> (DI, IBU) come con il pulsante Calcola. La data di cotta resta vuota.</li>
+          <li><b>＋ Nuova ricetta</b>: crea una nuova ricetta; obiettivi e rapporto riprendono i valori predefiniti delle Impostazioni e la lista della spesa viene svuotata. Per impostazione predefinita la ricetta è <b>vuota</b> (nessun malto, luppolo o lievito). Se l’impostazione <b>Riempimento automatico delle nuove ricette</b> è attiva (Impostazioni › Preferenze), le tabelle vengono riempite <b>a caso</b> dai tuoi database: un malto base (EBC ≤ 10) e altri due malti, due luppoli (da amaro 60 min, da aroma 10 min) e un lievito; le quantità vengono poi <b>regolate sugli obiettivi</b> (DI, IBU) come con il pulsante Calcola. La data di cotta resta vuota.</li>
           <li><b>Radar aromatici</b> di malti, luppoli e lieviti: profilo della ricetta, valore mostrato al passaggio su un punto, ingrandimento al clic (Esc per chiudere), esportazione come immagine con i pulsanti <b>PNG</b> (sfondo scuro o chiaro).</li>
         </ul>
 
@@ -369,7 +370,7 @@
           <figcaption>Riepilogo: ogni parametro è posto su un cursore colorato (verde = nell’intervallo dello stile, arancione / rosso = fuori).</figcaption>
         </figure>
         <p>
-          Densità iniziale, IBU (subito sotto, i due cursori trascinabili), densità finale, attenuazione, flocculazione, colore (EBC / SRM), alcol, rapporti IBU / DI e RBR, con
+          Densità iniziale, IBU (subito sotto, i due cursori trascinabili), densità finale, alcol, rapporti IBU / DI e RBR, con
           l’intervallo atteso per lo stile scelto, poi il colore stimato della birra.
         </p>
         <p><b>Cursori trascinabili</b>: i cursori <b>DI</b> e <b>IBU</b> hanno una piccola <b>maniglia rotonda</b> sopra. Trascinala con il mouse: la <b>DI target</b> o gli <b>IBU target</b> variano come il valore del cursore (il campo segue in diretta); al rilascio, la ricetta viene ricalcolata come con il pulsante <b>Calcola</b> e il cursore resta dove l’hai lasciato. Gli altri cursori sono indicatori e non si spostano.</p>
@@ -459,11 +460,11 @@
         </figure>
         <ul>
           <li>«Salva» nella Progettazione registra la ricetta in corso nella libreria (aggiornata se c’è già).</li>
-          <li><b>Lista della spesa al caricamento</b>: quando una ricetta viene aperta dalla libreria (matita, scheda o copia) e la lista della spesa non è vuota, una finestra chiede se <b>svuotarla e ricalcolarla</b> per questa ricetta («Sì») o <b>mantenerla così com’è</b> («No»). La casella «Non mostrare più questa finestra» ricorda la risposta; l’impostazione «Lista della spesa al caricamento di una ricetta» (Impostazioni › Preferenze) permette di cambiare idea.</li>
+          <li><b>Lista della spesa al caricamento</b>: quando una ricetta viene aperta dalla libreria (matita o copia) e la lista della spesa non è vuota, una finestra chiede se <b>svuotarla e ricalcolarla</b> per questa ricetta («Sì») o <b>mantenerla così com’è</b> («No»). La casella «Non mostrare più questa finestra» ricorda la risposta; l’impostazione «Lista della spesa al caricamento di una ricetta» (Impostazioni › Preferenze) permette di cambiare idea.</li>
           <li><b>PDF</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>): crea il PDF della ricetta (foglio di cotta con l’aspetto «Classico», formato A4), salvato nella cartella dei download con il nome della ricetta. <b>Esporta beer.xml</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M4.226 20.925A2 2 0 0 0 6 22h12a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v3.127"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m5 11-3 3"/><path d="m5 17-3-3h10"/></svg>): salva la ricetta in formato <code>beer.xml</code> (BeerXML 1.0), leggibile da BeerSmith, Brewfather… e dall’importazione di OpenMaltForge.</li>
           <li><b>Matita</b>: apre la ricetta nella Progettazione. <b>Croce</b>: la elimina (dopo conferma).</li>
           <li>Colonne: nome, birraio, realizzato, stile, DI, DF, IBU, EBC, ABV, malti, luppoli, lieviti; una riga di filtri e l’ordinamento con un clic sull’intestazione. Il pulsante gomma cancella tutti i filtri.</li>
-          <li><b>Vista schede</b>: visualizzazione a schede con il colore della birra.</li>
+          <li><b>Vista schede</b>: visualizzazione a schede; il <b>boccale di OpenMaltForge</b> prende il colore della birra. Il selettore <b>verticale / orizzontale</b> (stesso disegno di quello del tema, con le icone verticale e orizzontale), accanto al pulsante di vista, mostra le schede in larghezza: il boccale a sinistra, gli stessi valori a destra, le icone in alto (scelta ricordata). Un <b>clic su una scheda</b> apre la scheda della ricetta (sola lettura); la <b>matita ✎</b>, tra le icone che compaiono passando il mouse sulla scheda, la apre nella Progettazione. I campi delle schede sono in sola lettura.</li>
           <li><b>Numero di cotta</b>: <code>anno#posizione</code> (es. <code>2026#12</code>), posizione per data di cotta tra le ricette dell’anno, escluse le ricette importate. Compare sulle etichette e nell’HTML.</li>
         </ul>
         <h3 id="bi-import">Importare una ricetta</h3>
@@ -499,7 +500,7 @@
           <li><b>Stili</b>: i 123 stili BJCP 2021 con descrizione, intervalli (IBU, SRM, OG, FG, ABV) e profili d’acqua; <b>＋ Stile</b> per aggiungerne uno. Gli stili «speciali» senza intervalli (DI, DF, IBU, SRM, ABV: 21B, 27, da 28 a 34) ricevono, per ogni intervallo mancante, il valore più basso e quello più alto di tutti gli stili, perché il bilancio e il calcolo restino coerenti.</li>
         </ul>
         <h3 id="b-filtres">Filtri</h3>
-        <p>Ogni colonna ha il suo campo di filtro, subito sotto l’intestazione. Più filtri si sommano: una riga è mostrata solo se li rispetta tutti. Il pulsante <b>gomma</b>, in fondo alla riga, cancella tutti i filtri e torna all’ordinamento per nome. Su una colonna numerica (EBC, alfa, attenuazione, prezzo, scorta, ioni, intervalli degli stili…), il filtro accetta un’espressione matematica; <i>x</i> indica il valore della colonna:</p>
+        <p>Ogni colonna ha il suo campo di filtro, subito sotto l’intestazione. Più filtri si sommano: una riga è mostrata solo se li rispetta tutti. Il pulsante <b>gomma</b>, in fondo alla riga, cancella tutti i filtri e torna all’ordinamento per nome. Il filtro <b>Stile</b> della Libreria funziona come lo stile della Progettazione: elenco a discesa al clic, oppure almeno 3 lettere per filtrare, poi frecce e <kbd>Invio</kbd> o clic; il filtro si applica alla scelta dello stile, e un campo svuotato lo rimuove. Su una colonna numerica (EBC, alfa, attenuazione, prezzo, scorta, ioni, intervalli degli stili…), il filtro accetta un’espressione matematica; <i>x</i> indica il valore della colonna:</p>
         <table>
           <tr><th>Espressione</th><th>Righe mostrate</th></tr>
           <tr><td><code>pils</code></td><td>colonna di testo: il valore contiene «pils» (senza distinguere maiuscole né accenti)</td></tr>
@@ -540,11 +541,13 @@
         <h2 id="etiquettes">Etichette</h2>
         <figure>
           <img src="img/en/etiquettes.jpg" alt="Schermata Etichette" />
-          <figcaption>Etichette: impostazioni in alto, anteprima del foglio A4 al centro, formati a destra.</figcaption>
+          <figcaption>Etichette: impostazioni e anteprima del foglio A4 a sinistra, formati a destra.</figcaption>
         </figure>
         <ul>
           <li><b>Formati</b> (colonna di destra): fasce, etichette rettangolari, rotonde, tappi, collarini, modelli illustrati (locandina di concerto, saloon, vinile, reggae, romantico, soul, punk…), con le loro dimensioni e il numero per foglio A4.</li>
-          <li><b>Testo del codice QR</b> (un indirizzo o un testo libero), <b>Volume (cl)</b>, <b>Numero</b> di etichette, colori della <b>cornice</b>, del <b>carattere</b> e dello <b>sfondo</b>.</li>
+          <li><b>Testo del codice QR</b> (un indirizzo o un testo libero), <b>Volume (cl)</b>, colori della <b>cornice</b>, del <b>carattere</b> e dello <b>sfondo</b>.</li>
+          <li><b>Margini</b>: 10 mm in alto e 6 mm in basso nel foglio (zona non stampabile delle stampanti), 6 mm ai lati, 1 mm tra due etichette. Il foglio è sempre riempito al massimo, centrato tra i margini.</li>
+          <li><b>Testo dell’etichetta</b> (icona quaderno e penna, in fondo alla riga delle impostazioni): una finestra mostra le righe di testo dell’etichetta — malti, luppoli e lieviti, data di cotta, data di imbottigliamento, stile — precompilate dalla ricetta (una data di cotta o di imbottigliamento non inserita nella Progettazione non ha una riga sull’etichetta). Modificale liberamente, ad esempio per accorciare «Weyermann Extra Pale Premium» in «Pale Ale»; una riga svuotata non viene più stampata e il pulsante ↺ ripristina il testo calcolato. Il testo modificato è salvato con la ricetta (database e Biblioteca).</li>
           <li><b>Carattere</b>: elenco a discesa in cui ogni carattere è mostrato nel proprio stile; digita qualche lettera per filtrare, frecce e <kbd>Invio</kbd> per scegliere. I pulsanti <b>A↑ / A↓</b> ingrandiscono o riducono il testo.</li>
           <li>Il logo delle etichette si sceglie in Impostazioni › Logo delle etichette. Il numero di cotta è calcolato automaticamente.</li>
           <li><b>Stampa / PDF</b>: stampa del foglio (o salvataggio in PDF).</li>
@@ -601,6 +604,7 @@
         </figure>
         <ul>
           <li><b>Lista della spesa al caricamento di una ricetta</b>: Chiedere (finestra a ogni caricamento dalla libreria), Svuotare e ricalcolare sempre, o Mantenere sempre.</li>
+          <li><b>Riempimento automatico delle nuove ricette</b>: disattivato per impostazione predefinita, <b>＋ Nuova ricetta</b> crea una ricetta vuota; attivato, viene precompilata a caso con malti, luppoli e un lievito dei tuoi database, regolati sugli obiettivi.</li>
           <li><b>Salvataggio automatico</b>: attivo o no, e intervallo in minuti (0 = dopo ogni modifica). Se disattivato, solo il pulsante «Salva» scrive nel database.</li>
           <li><b>Lingua</b> dell’interfaccia: francese, inglese, spagnolo, italiano, portoghese. Tutta l’interfaccia è tradotta, compreso il prompt della sezione «Da cercare» e questa documentazione (nelle lingue diverse dal francese, le schermate mostrano l’interfaccia in inglese).</li>
           <li><b>Esporta il database…</b>: scarica una copia <code>AAAAMMGG_openmaltforge.sqlite</code> dello stato visualizzato.</li>

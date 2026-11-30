@@ -2719,6 +2719,7 @@ input.cv,
 }
 #nav button.navdoc svg {
   pointer-events: none;
+  vertical-align: -0.2em; /* 6.14.1 : centre de l'icône au niveau des lettres de « Paramètres » */
 }
 .docf {
   display: block;
@@ -5693,7 +5694,7 @@ header a.kofi img {
   display: none !important;
 }
 /* 6.10.6 : section repliée = titre seul, sans ses boutons (＋, impression…) */
-#main .panel.fold > h3 > button,
+#main .panel.fold > h3 > button:not(.foldeye),
 #main .panel.fold > h4 > button {
   display: none !important;
 }
@@ -5841,4 +5842,267 @@ table.lib td.act { white-space: nowrap; }
    l'application ne doivent pas le masquer (impression et PDF de la recette) */
 @media print {
   .shpage header.shhead { display: flex !important; }
+}
+/* 6.14.0 — Étiquettes : panneau de conception dans la colonne de l'aperçu (Formats à sa droite, au même niveau),
+   bouton « Texte de l’étiquette » (notebook-pen) et sa fenêtre */
+.lblmain > .lblform {
+  margin: 0 0 10px;
+}
+.lblform .eq label.lbtxb {
+  display: flex;
+  flex-direction: column;
+}
+#lbtxt {
+  height: 30px;
+  width: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--in);
+  color: var(--y);
+  border: 1px solid var(--b);
+  border-radius: 6px;
+  cursor: pointer;
+}
+#lbtxt:hover {
+  border-color: var(--y);
+}
+#lbtxt svg {
+  width: 18px;
+  height: 18px;
+}
+.lbtxt .bcbox.wide {
+  width: min(860px, calc(100vw - 40px));
+  max-width: none;
+}
+.lbtx {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.lbtx label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-weight: 600;
+}
+.lbtx label span {
+  display: flex;
+  gap: 6px;
+}
+.lbtx input {
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
+}
+.lbtr {
+  flex: none;
+  width: 32px;
+  cursor: pointer;
+}
+/* 6.14.4 — pied de page toujours visible ; œil d'une section repliée (Conception) et sa fenêtre de valeurs */
+#foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 19;
+}
+#main .panel > h3 > .foldeye {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  color: var(--y);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+#main .panel > h3 > .foldeye:hover {
+  filter: brightness(1.2);
+}
+#main .panel > h3 > .foldeye svg {
+  width: 16px;
+  height: 16px;
+}
+.foldpop {
+  position: absolute;
+  z-index: 60;
+  max-width: min(760px, calc(100vw - 16px));
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--p);
+  border: 1px solid var(--b);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  padding: 12px 14px 8px;
+  color: var(--t);
+}
+.foldpop .fph {
+  margin: 0 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--m);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.foldpop .rvt {
+  min-width: 320px;
+}
+.foldpop .rvt td {
+  white-space: nowrap;
+}
+.foldpop .fvks {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+.foldpop .fvk {
+  flex: 1 0 100px;
+}
+.foldpop .fvk > span {
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--m);
+  margin-bottom: 4px;
+  text-align: center;
+  white-space: nowrap;
+}
+.foldpop .curve {
+  width: 600px;
+  max-width: 100%;
+  padding: 0;
+}
+.foldpop .curve svg {
+  display: block;
+  border-radius: 6px;
+}
+.foldpop .curve svg polyline {
+  stroke: var(--y);
+  stroke-width: 2.6;
+}
+.foldpop .fpe {
+  margin: 4px 0;
+  color: var(--m);
+}
+/* 6.14.5 : fond flouté derrière la fenêtre ; courbe des paliers aux couleurs du thème (clair / sombre) */
+.foldblur {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.foldpop .curve svg {
+  background: transparent !important;
+  fill: var(--m) !important;
+}
+.foldpop .curve svg rect {
+  fill: transparent;
+}
+.foldpop .curve svg rect:nth-of-type(2) {
+  stroke: var(--m);
+}
+.foldpop .curve svg line {
+  stroke: var(--b);
+  stroke-width: 0.6;
+}
+.foldpop .curve svg text {
+  fill: var(--m);
+}
+.foldpop .curve svg circle {
+  fill: var(--y);
+  stroke: var(--p);
+}
+.foldpop .curve svg text[fill] {
+  fill: var(--t);
+}
+/* 6.14.8 — Bibliothèque, vue cartes : chope d'OpenMaltForge colorée selon la bière ; cartes en paysage (chope à gauche
+   sur toute la hauteur, paramètres à droite, icônes en haut) ; interrupteur portrait / paysage à côté du bouton de vue */
+.bcard .bglass .bmug {
+  height: 72px;
+  width: auto;
+}
+.bcard:not(.land) .bbody {
+  display: contents;
+}
+.bcards.land .bgrid {
+  grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+}
+.bcard.land {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 14px;
+  text-align: left;
+  padding: 32px 16px 14px 10px;
+}
+.bcard.land .bglass {
+  flex: 0 0 auto;
+  height: auto;
+  margin: 0;
+  align-items: center;
+}
+.bcard.land .bglass .bmug {
+  height: 80%; /* 6.14.12 : chope des cartes paysage 20 % plus petite (100 % → 80 %, bornes × 0,8) */
+  max-height: 152px;
+  min-height: 96px;
+}
+.bcard.land .bbody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bcard.land h4 {
+  margin-bottom: 8px;
+}
+.bcard.land .bs {
+  margin-bottom: 5px;
+}
+.bcard.land .bbr,
+.bcard.land .bmeta {
+  justify-content: flex-start;
+}
+.bcard.land input.bxb {
+  text-align: left;
+  padding-left: 0;
+}
+.bcard.land .bmeta {
+  margin: auto 0 12px;
+  padding-top: 10px;
+}
+.bcard.land .bnum {
+  text-align: center;
+}
+
+/* 6.14.9 — thème clair : soleil du sélecteur en noir ; sélecteur portrait / paysage des cartes (même dessin que le thème,
+   icônes Lucide rectangle-vertical / rectangle-horizontal) */
+.thsw:not(.dark) .thsu {
+  stroke: #000;
+}
+h3 .thsw.blsw {
+  margin-left: 0;
+}
+/* 6.14.11 : sélecteur portrait / paysage noir dans ses deux positions (icône blanche), quel que soit le thème */
+.thsw.blsw,
+.thsw.blsw.dark {
+  background: #333;
+}
+.thsw.blsw svg,
+.thsw.blsw:not(.dark) .thsu {
+  stroke: #fff;
+}
+/* 6.14.10 : cartes portrait à leur taille d'origine ; seule la chope est agrandie (6.14.10 : 72 → 86 px ; 6.14.11 : + 20 %,
+   103 px) */
+.bcards:not(.land) .bcard .bglass {
+  height: 103px;
+}
+.bcards:not(.land) .bcard .bglass .bmug {
+  height: 103px;
 }

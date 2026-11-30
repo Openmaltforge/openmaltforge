@@ -284,12 +284,13 @@
           <li><b>Indicador «Base: openmaltforge»</b> (nome da base aberta, sem «.sqlite»): verde quando tudo está guardado. Em caso de problema (programa fechado, escrita recusada), aparece um aviso laranja; um clique volta a tentar a gravação.</li>
           <li><b>Zona de notificações</b> (sob o menu): mensagens temporárias a verde (gravação, cálculo), erros a vermelho, avisos persistentes a laranja (por exemplo um rácio de maceração demasiado alto para a cuba). Várias mensagens aparecem lado a lado.</li>
           <li><b>Tema</b>: o interruptor sol / lua, no canto superior direito, alterna entre o tema escuro e o claro; a escolha fica memorizada.</li>
-          <li><b>Rodapé</b>: licença (GNU GPL v3, clique para ler o texto) e número da versão.</li>
+          <li><b>Rodapé</b>: licença (GNU GPL v3, clique para ler o texto) e número da versão; sempre visível no fundo da janela.</li>
         </ul>
 
         <h2 id="conception">Conceção de uma receita</h2>
         <p>O ecrã <b>Conceção</b> reúne a receita em curso. Tudo é recalculado a cada introdução.</p>
         <p>Um <b>duplo clique no título</b> de uma secção <b>recolhe</b> só essa secção: fica o título, seguido de uma <b>seta</b> que indica que está recolhida, e a linha amarela, com a mesma largura; os seus botões (＋…) só aparecem com a secção expandida. Um duplo clique no título de um <b>radar</b> (Lúpulos, Maltes, Levedura) recolhe toda a <b>linha dos radares</b>. Outro duplo clique expande-a; a escolha é memorizada.</p>
+        <p>No fim do título de uma secção recolhida (exceto os radares), o ícone <b>olho</b> abre uma pequena janela, presa ao botão, que mostra os seus valores só para leitura: pastilhas numa linha para o <b>Resumo da receita</b> (nome em cima, valor no quadrado), tabelas da ficha da Biblioteca para <b>Maltes</b>, <b>Lúpulos</b> e <b>Leveduras</b>, curva de temperatura da folha de brassagem para os <b>Patamares de maceração</b>, tabela de valores para as outras secções. Abre-se ao clicar no olho (amarelo) ou após <b>1 segundo com o rato por cima</b>; o resto do ecrã fica então <b>desfocado</b> e a curva assume as cores do tema (claro ou escuro). Um clique fora (ou <kbd>Esc</kbd>) fecha-a.</p>
 
         <h3 id="c-recette">Receita e alvos</h3>
         <ul>
@@ -311,7 +312,7 @@
               <li><b>Mensagens de erro</b> (a vermelho): alvos vazios; DI fora de 1,010 a 1,200 ou IBU nulos; nenhum malte reconhecido na base (ou peso nulo); nenhum lúpulo que contribua (nome desconhecido, peso ou tempo nulo, ou todas as utilizações com coeficiente 0). Nesses casos a receita não é alterada.</li>
             </ul>
           </li>
-          <li><b>＋ Nova receita</b>: cria uma receita nova; os alvos e o rácio retomam os valores padrão das Definições e a lista de compras é esvaziada. As tabelas são preenchidas <b>ao acaso</b> a partir das suas bases: um malte base (EBC ≤ 10) e outros dois maltes, dois lúpulos (amargor 60 min, aroma 10 min) e uma levedura; as quantidades são depois <b>ajustadas aos alvos</b> (DI, IBU) como com o botão Calcular. A data de brassagem fica vazia.</li>
+          <li><b>＋ Nova receita</b>: cria uma receita nova; os alvos e o rácio retomam os valores padrão das Definições e a lista de compras é esvaziada. Por predefinição, a receita fica <b>vazia</b> (sem malte, lúpulo nem levedura). Se a definição <b>Preenchimento automático das novas receitas</b> estiver ativada (Definições › Preferências), as tabelas são preenchidas <b>ao acaso</b> a partir das suas bases: um malte base (EBC ≤ 10) e outros dois maltes, dois lúpulos (amargor 60 min, aroma 10 min) e uma levedura; as quantidades são depois <b>ajustadas aos alvos</b> (DI, IBU) como com o botão Calcular. A data de brassagem fica vazia.</li>
           <li><b>Radares aromáticos</b> dos maltes, lúpulos e leveduras: perfil da receita, valor mostrado ao passar sobre um ponto, ampliação com um clique (Esc para fechar), exportação em imagem com os botões <b>PNG</b> (fundo escuro ou claro).</li>
         </ul>
 
@@ -369,7 +370,7 @@
           <figcaption>Resumo: cada parâmetro é colocado num cursor colorido (verde = dentro do intervalo do estilo, laranja / vermelho = fora).</figcaption>
         </figure>
         <p>
-          Densidade inicial, IBU (logo abaixo, os dois cursores arrastáveis), densidade final, atenuação, floculação, cor (EBC / SRM), álcool, rácios IBU / DI e RBR, com o intervalo
+          Densidade inicial, IBU (logo abaixo, os dois cursores arrastáveis), densidade final, álcool, rácios IBU / DI e RBR, com o intervalo
           esperado para o estilo escolhido, e depois a cor estimada da cerveja.
         </p>
         <p><b>Cursores arrastáveis</b>: os cursores <b>DI</b> e <b>IBU</b> têm uma pequena <b>pega redonda</b> por cima. Arraste-a com o rato: a <b>DI alvo</b> ou os <b>IBU alvo</b> variam como o valor do cursor (o campo acompanha em direto); ao soltar, a receita é recalculada como com o botão <b>Calcular</b> e o cursor fica onde o largou. Os outros cursores são indicadores e não se movem.</p>
@@ -459,11 +460,11 @@
         </figure>
         <ul>
           <li>«Guardar» na Conceção guarda a receita em curso na biblioteca (atualizada se já lá estiver).</li>
-          <li><b>Lista de compras ao carregar</b>: quando uma receita é aberta a partir da biblioteca (lápis, cartão ou cópia) e a lista de compras não está vazia, uma janela pergunta se deve <b>esvaziá-la e recalculá-la</b> para esta receita («Sim») ou <b>mantê-la tal como está</b> («Não»). A caixa «Não voltar a mostrar esta janela» memoriza a resposta; a definição «Lista de compras ao carregar uma receita» (Definições › Preferências) permite mudar de ideias.</li>
+          <li><b>Lista de compras ao carregar</b>: quando uma receita é aberta a partir da biblioteca (lápis ou cópia) e a lista de compras não está vazia, uma janela pergunta se deve <b>esvaziá-la e recalculá-la</b> para esta receita («Sim») ou <b>mantê-la tal como está</b> («Não»). A caixa «Não voltar a mostrar esta janela» memoriza a resposta; a definição «Lista de compras ao carregar uma receita» (Definições › Preferências) permite mudar de ideias.</li>
           <li><b>PDF</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>): cria o PDF da receita (folha de brassagem com o aspeto «Clássico», formato A4), guardado na pasta de transferências com o nome da receita. <b>Exportar beer.xml</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M4.226 20.925A2 2 0 0 0 6 22h12a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v3.127"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m5 11-3 3"/><path d="m5 17-3-3h10"/></svg>): guarda a receita no formato <code>beer.xml</code> (BeerXML 1.0), legível pelo BeerSmith, Brewfather… e pela importação do OpenMaltForge.</li>
           <li><b>Lápis</b>: abre a receita na Conceção. <b>Cruz</b>: elimina-a (após confirmação).</li>
           <li>Colunas: nome, cervejeiro, realizado, estilo, DI, DF, IBU, EBC, ABV, maltes, lúpulos, leveduras; uma linha de filtros e ordenação com um clique no cabeçalho. O botão borracha apaga todos os filtros.</li>
-          <li><b>Vista de cartões</b>: apresentação em fichas com a cor da cerveja.</li>
+          <li><b>Vista de cartões</b>: apresentação em fichas; a <b>caneca do OpenMaltForge</b> assume a cor da cerveja. O seletor <b>vertical / horizontal</b> (mesmo desenho que o do tema, com os ícones vertical e horizontal), ao lado do botão de vista, mostra os cartões na largura: a caneca à esquerda, os mesmos valores à direita, os ícones em cima (escolha memorizada). Um <b>clique num cartão</b> abre a ficha da receita (só leitura); o <b>lápis ✎</b>, entre os ícones que aparecem ao passar o rato pelo cartão, abre-a na Conceção. Os campos dos cartões são só de leitura.</li>
           <li><b>Número de brassagem</b>: <code>ano#posição</code> (ex. <code>2026#12</code>), posição por data de brassagem entre as receitas do ano, excluindo as receitas importadas. Aparece nos rótulos e no HTML.</li>
         </ul>
         <h3 id="bi-import">Importar uma receita</h3>
@@ -499,7 +500,7 @@
           <li><b>Estilos</b>: os 123 estilos BJCP 2021 com descrição, intervalos (IBU, SRM, OG, FG, ABV) e perfis de água; <b>＋ Estilo</b> para adicionar um. Os estilos «especiais» sem intervalos (DI, DF, IBU, SRM, ABV: 21B, 27, 28 a 34) recebem, para cada intervalo em falta, o valor mais baixo e o mais alto de todos os estilos, para que o balanço e o cálculo se mantenham coerentes.</li>
         </ul>
         <h3 id="b-filtres">Filtros</h3>
-        <p>Cada coluna tem o seu campo de filtro, logo abaixo do cabeçalho. Vários filtros somam-se: uma linha só é mostrada se os respeitar todos. O botão <b>borracha</b>, no fim da linha, apaga todos os filtros e volta à ordenação por nome. Numa coluna numérica (EBC, alfa, atenuação, preço, stock, iões, intervalos dos estilos…), o filtro aceita uma expressão matemática; <i>x</i> designa o valor da coluna:</p>
+        <p>Cada coluna tem o seu campo de filtro, logo abaixo do cabeçalho. Vários filtros somam-se: uma linha só é mostrada se os respeitar todos. O botão <b>borracha</b>, no fim da linha, apaga todos os filtros e volta à ordenação por nome. O filtro <b>Estilo</b> da Biblioteca funciona como o estilo da Conceção: lista pendente ao clicar, ou pelo menos 3 letras para filtrar, depois setas e <kbd>Enter</kbd> ou clique; o filtro aplica-se ao escolher o estilo, e um campo esvaziado retira-o. Numa coluna numérica (EBC, alfa, atenuação, preço, stock, iões, intervalos dos estilos…), o filtro aceita uma expressão matemática; <i>x</i> designa o valor da coluna:</p>
         <table>
           <tr><th>Expressão</th><th>Linhas mostradas</th></tr>
           <tr><td><code>pils</code></td><td>coluna de texto: o valor contém «pils» (sem distinguir maiúsculas nem acentos)</td></tr>
@@ -540,11 +541,13 @@
         <h2 id="etiquettes">Rótulos</h2>
         <figure>
           <img src="img/en/etiquettes.jpg" alt="Ecrã Rótulos" />
-          <figcaption>Rótulos: definições em cima, pré-visualização da folha A4 ao centro, formatos à direita.</figcaption>
+          <figcaption>Rótulos: definições e pré-visualização da folha A4 à esquerda, formatos à direita.</figcaption>
         </figure>
         <ul>
           <li><b>Formatos</b> (coluna da direita): faixas, rótulos retangulares, redondos, cápsulas, golas, modelos ilustrados (cartaz de concerto, saloon, vinil, reggae, romântico, soul, punk…), com as suas dimensões e o número por folha A4.</li>
-          <li><b>Texto do código QR</b> (um endereço ou um texto livre), <b>Volume (cl)</b>, <b>Número</b> de rótulos, cores da <b>moldura</b>, do <b>tipo de letra</b> e do <b>fundo</b>.</li>
+          <li><b>Texto do código QR</b> (um endereço ou um texto livre), <b>Volume (cl)</b>, cores da <b>moldura</b>, do <b>tipo de letra</b> e do <b>fundo</b>.</li>
+          <li><b>Margens</b>: 10 mm no topo e 6 mm na base da folha (área não imprimível das impressoras), 6 mm nos lados, 1 mm entre dois rótulos. A folha é sempre preenchida ao máximo, centrada entre as margens.</li>
+          <li><b>Texto do rótulo</b> (ícone de caderno e caneta, no fim da linha de definições): uma janela mostra as linhas de texto do rótulo — maltes, lúpulos e leveduras, data de brassagem, data de engarrafamento, estilo — preenchidas a partir da receita (uma data de brassagem ou de engarrafamento não introduzida na Conceção não tem linha no rótulo). Edite-as livremente, por exemplo para encurtar «Weyermann Extra Pale Premium» para «Pale Ale»; uma linha esvaziada deixa de ser impressa e o botão ↺ restaura o texto calculado. O texto editado é guardado com a receita (base de dados e Biblioteca).</li>
           <li><b>Tipo de letra</b>: lista pendente em que cada tipo de letra é mostrado no seu próprio estilo; escreva algumas letras para filtrar, setas e <kbd>Enter</kbd> para escolher. Os botões <b>A↑ / A↓</b> aumentam ou reduzem o texto.</li>
           <li>O logótipo dos rótulos escolhe-se em Definições › Logótipo dos rótulos. O número de brassagem é calculado automaticamente.</li>
           <li><b>Imprimir / PDF</b>: impressão da folha (ou gravação em PDF).</li>
@@ -601,6 +604,7 @@
         </figure>
         <ul>
           <li><b>Lista de compras ao carregar uma receita</b>: Perguntar (janela em cada carregamento a partir da biblioteca), Esvaziar e recalcular sempre, ou Manter sempre.</li>
+          <li><b>Preenchimento automático das novas receitas</b>: desativado por predefinição, <b>＋ Nova receita</b> cria uma receita vazia; ativado, é preenchida ao acaso com maltes, lúpulos e uma levedura das suas bases, ajustados aos alvos.</li>
           <li><b>Gravação automática</b>: ativada ou não, e intervalo em minutos (0 = após cada modificação). Desativada, só o botão «Guardar» escreve na base.</li>
           <li><b>Idioma</b> da interface: francês, inglês, espanhol, italiano, português. Toda a interface está traduzida, incluindo o prompt da secção «A pesquisar» e esta documentação (nas línguas que não o francês, as capturas mostram a interface em inglês).</li>
           <li><b>Exportar a base…</b>: descarrega uma cópia <code>AAAAMMDD_openmaltforge.sqlite</code> do estado apresentado.</li>
