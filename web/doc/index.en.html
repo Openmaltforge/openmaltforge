@@ -262,7 +262,7 @@
         <ul>
           <li><b>Linux</b>: install the <code>openmaltforge_&lt;version&gt;_amd64.deb</code> package (“OpenMaltForge” menu entry) or run the <code>openmaltforge_&lt;version&gt;_linux_amd64</code> program directly.</li>
           <li><b>Windows</b>: run <code>OpenMaltForge_&lt;version&gt;.exe</code>.</li>
-          <li><b>macOS</b>: unzip <code>OpenMaltForge_&lt;version&gt;_macos_apple_silicon.zip</code> (M1, M2… Macs) or <code>…_macos_intel.zip</code>, drag <code>OpenMaltForge.app</code> into Applications; on first launch, right-click the application then “Open” (application not signed by Apple).</li>
+          <li><b>macOS</b>: unzip <code>OpenMaltForge_&lt;version&gt;_macos.zip</code> (a single application for every Mac, Apple Silicon and Intel), drag <code>OpenMaltForge.app</code> into Applications; on first launch, right-click the application then “Open” (application not signed by Apple).</li>
         </ul>
         <p>
           OpenMaltForge opens in its own window (engine of the Chrome, Chromium, Edge or Brave browser installed on the computer).
@@ -494,7 +494,7 @@
         </figure>
         <ul>
           <li>A row of <b>filters</b> under the headers (see <a href="#b-filtres">Filters</a> below); sorting by clicking the header; <b>pagination</b> by 15 rows.</li>
-          <li>At the end of the row: <b>pencil</b> (edit the row, read-only otherwise), <b>duplicate</b>, <b>cart</b> (shopping list), <b>cross</b> (delete). The <b>＋</b> in the header adds a row.</li>
+          <li>At the end of the row: <b>pencil</b> (edit the row, read-only otherwise), <b>duplicate</b>, <b>cart</b> (shopping list), <b>cross</b> (delete). The <b>＋</b> in the header adds a row, always visible even when a filter is active; if you change screen without clicking <b>OK</b>, it is deleted.</li>
           <li><b>Export CSV</b>, <b>Paste CSV</b> (import rows from a spreadsheet) and <b>Clear all</b>.</li>
           <li>Aroma notes on a scale of 0 to 5; malts, hops and yeasts can be compared on a radar (up to 5 names).</li>
           <li><b>Styles</b>: the 123 BJCP 2021 styles with description, ranges (IBU, SRM, OG, FG, ABV) and water profiles; <b>＋ Style</b> to add one. “Specialty” styles without ranges (OG, FG, IBU, SRM, ABV: 21B, 27, 28 to 34) get, for each missing range, the lowest and highest values of all styles, so the summary and the calculation stay consistent.</li>
@@ -606,7 +606,7 @@
           <li><b>Shopping list when loading a recipe</b>: Ask (window at each loading from the library), Always empty and recalculate, or Always keep.</li>
           <li><b>Automatic filling of new recipes</b>: off by default, <b>＋ New recipe</b> creates an empty recipe; on, it is prefilled at random with malts, hops and a yeast from your databases, adjusted to the targets.</li>
           <li><b>Auto-save</b>: on or off, and delay in minutes (0 = after each change). When it is off, only the “Save” button writes to the database.</li>
-          <li>Interface <b>language</b>: French, English, Spanish, Italian, Portuguese. The whole interface is translated, including the prompt of the “To look up” section and this documentation (in languages other than French, the screenshots show the English interface).</li>
+          <li>Interface <b>language</b>: French, English, Spanish, Italian, Portuguese (a new installation starts in English). The whole interface is translated, including the prompt of the “To look up” section and this documentation (in languages other than French, the screenshots show the English interface).</li>
           <li><b>Export the database…</b>: downloads a copy <code>YYYYMMDD_openmaltforge.sqlite</code> of the displayed state.</li>
           <li><b>Change database…</b>: replaces the database with the content of another <code>.sqlite</code> file; the file is checked and upgraded, and a copy of the current database is kept in <code>sauvegardes/</code>.</li>
           <li><b>Create a database…</b>: asks for the name of the new database, then whether to start <b>with data</b> (tick the tables to fill: hops, malts, yeasts, waters, ingredients, consumables, recipe library, styles) or <b>without data</b> (empty database). Ticked tables receive the OpenMaltForge starter data; the library takes the recipes of the current database. Equipment, process, fonts and the other settings are taken from the current database. The new database (<code>&lt;name&gt;.sqlite</code>, in the OpenMaltForge folder) is opened at once; the previous one is left untouched.</li>

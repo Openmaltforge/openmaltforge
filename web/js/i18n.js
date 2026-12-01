@@ -8,11 +8,12 @@ const LANGS = [
     ['pt', 'Português']
   ],
   LOCS = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', it: 'it-IT', pt: 'pt-PT' };
-let LANG = 'fr';
+/* 6.14.13 : installation neuve (aucune langue choisie) en anglais */
+let LANG = 'en';
 try {
-  LANG = localStorage.getItem('bc_lang') || 'fr';
+  LANG = localStorage.getItem('bc_lang') || 'en';
 } catch (e) {}
-if (!LANGS.some(l => l[0] === LANG)) LANG = 'fr';
+if (!LANGS.some(l => l[0] === LANG)) LANG = 'en';
 const NUMRE = /\d+(?:[.,]\d+)*/g,
   TXC = {};
 let TXD = null;

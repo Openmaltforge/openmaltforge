@@ -25,7 +25,12 @@ if (r.status) process.exit(1);
   );
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/brave-browser', headless: true });
   const p = await (await b.newContext({ viewport: { width: 1400, height: 800 }, acceptDownloads: true })).newPage();
-  await p.addInitScript(() => (window.__bcManual = true));
+  await p.addInitScript(() => {
+    window.__bcManual = true;
+    try {
+      if (!localStorage.getItem('bc_lang')) localStorage.setItem('bc_lang', 'fr'); /* interface en français */
+    } catch (e) {}
+  });
   await p.goto(url);
   await p.waitForFunction(() => typeof READY !== 'undefined' && READY, null, { timeout: 30000 });
   await p.waitForTimeout(2000);

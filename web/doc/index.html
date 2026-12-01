@@ -215,6 +215,17 @@
 </style>
     <script>
       if (/[?&]theme=light/.test(location.search)) document.documentElement.classList.add('light');
+      /* 6.14.13 : sur le site (pas dans l'application), documentation dans la langue du visiteur : langue choisie sur
+         l'accueil du site, sinon celle du navigateur, sinon anglais */
+      if (window.top === window && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+        const L = ['fr', 'en', 'es', 'it', 'pt'];
+        let l = '';
+        try {
+          l = localStorage.getItem('omf-lang') || '';
+        } catch (e) {}
+        if (!L.includes(l)) l = (navigator.languages || [navigator.language || '']).map(x => String(x).slice(0, 2).toLowerCase()).find(x => L.includes(x)) || 'en';
+        if (l !== 'fr') location.replace('index.' + l + '.html' + location.hash);
+      }
     </script>
   </head>
   <body>
@@ -262,7 +273,7 @@
         <ul>
           <li><b>Linux</b> : installez le paquet <code>openmaltforge_&lt;version&gt;_amd64.deb</code> (menu « OpenMaltForge ») ou lancez directement le programme <code>openmaltforge_&lt;version&gt;_linux_amd64</code>.</li>
           <li><b>Windows</b> : lancez <code>OpenMaltForge_&lt;version&gt;.exe</code>.</li>
-          <li><b>macOS</b> : décompressez <code>OpenMaltForge_&lt;version&gt;_macos_apple_silicon.zip</code> (Mac M1, M2…) ou <code>…_macos_intel.zip</code>, glissez <code>OpenMaltForge.app</code> dans Applications ; au premier lancement, clic droit sur l’application puis « Ouvrir » (application non signée par Apple).</li>
+          <li><b>macOS</b> : décompressez <code>OpenMaltForge_&lt;version&gt;_macos.zip</code> (une seule application pour tous les Mac, Apple Silicon et Intel), glissez <code>OpenMaltForge.app</code> dans Applications ; au premier lancement, clic droit sur l’application puis « Ouvrir » (application non signée par Apple).</li>
         </ul>
         <p>
           OpenMaltForge s’ouvre dans sa propre fenêtre (moteur du navigateur Chrome, Chromium, Edge ou Brave installé sur le poste).
@@ -494,7 +505,7 @@
         </figure>
         <ul>
           <li>Une ligne de <b>filtres</b> sous les en-têtes (voir <a href="#b-filtres">Filtres</a> ci-dessous) ; tri par clic sur l’en-tête ; <b>pagination</b> par 15 lignes.</li>
-          <li>En fin de ligne : <b>crayon</b> (modifier la ligne, en lecture seule sinon), <b>dupliquer</b>, <b>caddie</b> (liste de courses), <b>croix</b> (supprimer). Le <b>＋</b> de l’en-tête ajoute une ligne.</li>
+          <li>En fin de ligne : <b>crayon</b> (modifier la ligne, en lecture seule sinon), <b>dupliquer</b>, <b>caddie</b> (liste de courses), <b>croix</b> (supprimer). Le <b>＋</b> de l’en-tête ajoute une ligne, toujours visible même si un filtre est actif ; si vous changez d’écran sans avoir cliqué sur <b>OK</b>, elle est supprimée.</li>
           <li><b>Exporter CSV</b>, <b>Coller CSV</b> (importer des lignes depuis un tableur) et <b>Tout effacer</b>.</li>
           <li>Notes aromatiques sur une échelle de 0 à 5 ; malts, houblons et levures se comparent sur un radar (jusqu’à 5 noms).</li>
           <li><b>Styles</b> : les 123 styles BJCP 2021 avec description, plages (IBU, SRM, OG, FG, ABV) et profils d’eau ; <b>＋ Style</b> pour en ajouter un. Les styles « spéciaux » sans plages (DI, DF, IBU, SRM, ABV : 21B, 27, 28 à 34) reçoivent, pour chaque plage manquante, la valeur la plus basse et la plus haute de tous les styles, pour que le bilan et le calcul restent cohérents.</li>
@@ -606,7 +617,7 @@
           <li><b>Liste de courses au chargement d’une recette</b> : Demander (fenêtre à chaque chargement depuis la bibliothèque), Toujours vider et recalculer, ou Toujours garder.</li>
           <li><b>Remplissage automatique des nouvelles recettes</b> : désactivé par défaut, <b>＋ Nouvelle recette</b> crée une recette vide ; activé, elle est préremplie au hasard avec des malts, des houblons et une levure de vos bases, ajustés aux cibles.</li>
           <li><b>Sauvegarde automatique</b> : activée ou non, et délai en minutes (0 = après chaque modification). Désactivée, seul le bouton « Sauvegarder » écrit dans la base.</li>
-          <li><b>Langue</b> de l’interface : français, anglais, espagnol, italien, portugais. Toute l’interface est traduite, y compris le prompt de la section « À rechercher » et cette documentation (dans les autres langues que le français, les captures montrent l’interface en anglais).</li>
+          <li><b>Langue</b> de l’interface : français, anglais, espagnol, italien, portugais (une installation neuve démarre en anglais). Toute l’interface est traduite, y compris le prompt de la section « À rechercher » et cette documentation (dans les autres langues que le français, les captures montrent l’interface en anglais).</li>
           <li><b>Exporter la base…</b> : télécharge une copie <code>AAAAMMJJ_openmaltforge.sqlite</code> de l’état affiché.</li>
           <li><b>Changer de base…</b> : remplace la base par le contenu d’un autre fichier <code>.sqlite</code> ; le fichier est vérifié et mis à niveau, et une copie de la base actuelle est conservée dans <code>sauvegardes/</code>.</li>
           <li><b>Créer une base de données…</b> : demande le nom de la nouvelle base, puis de démarrer <b>avec des données</b> (cocher les tables à remplir : houblons, malts, levures, eaux, ingrédients, consommables, bibliothèque de recettes, styles) ou <b>sans données</b> (base vierge). Les tables cochées reçoivent les données de départ d’OpenMaltForge ; la bibliothèque reprend les recettes de la base actuelle. L’équipement, le process, les polices et les autres paramètres sont repris de la base actuelle. La nouvelle base (<code>&lt;nom&gt;.sqlite</code>, dans le dossier d’OpenMaltForge) est ouverte aussitôt ; la base précédente reste intacte.</li>

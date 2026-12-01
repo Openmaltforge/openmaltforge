@@ -678,7 +678,7 @@ async function useState() {
   lblRegFonts();
   if (htmlRefreshAll()) MIG = true;
   {
-    const l = S.kv.equip.lang || 'fr';
+    const l = S.kv.equip.lang || LANG /* 6.14.13 : sans langue choisie, anglais (LANG, i18n.js) */;
     if (l !== LANG) setLang(l);
     else {
       i18nCompile();
@@ -2756,6 +2756,7 @@ function fltApply(t) {
     const o = arr[+(tr.dataset.ss !== undefined ? tr.dataset.ss : tr.dataset.ri)],
       ok =
         !o ||
+        newRow(o) /* 6.14.14 : ligne qu'on vient d'ajouter, toujours visible malgré les filtres */ ||
         act.every(([c, v]) => {
           if (c === 'stock' && /^[01]$/.test(v.trim())) return (+o.stock > 0) === (v.trim() === '1');
           const f = numFilter(v);
@@ -2873,6 +2874,22 @@ function dbRows(t, ed) {
     .join('');
 }
 /* ajout / copie / suppression d'une ligne : seules les lignes du tableau sont remplacées (pas de reconstruction de l'écran → pas de clignotement) */
+/* 6.14.14 : ligne ajoutée par ＋ (écrans de base) et pas encore validée par OK : retirée au changement d'écran */
+let NEWROWS = [];
+const newRow = o => NEWROWS.some(n => n.o === o);
+function newRowDrop() {
+  const L = NEWROWS;
+  NEWROWS = [];
+  let ch = 0;
+  L.forEach(n => {
+    const i = S[n.t] ? S[n.t].indexOf(n.o) : -1;
+    if (i < 0) return;
+    S[n.t].splice(i, 1);
+    if (n.t === 'malts') recalcMalts();
+    ch++;
+  });
+  if (ch) save();
+}
 function dbPatch(t, ed = -1, top) {
   const hd = main.querySelector('.scr table.db tr.hd'),
     sc = main.querySelector('.scr');
@@ -2901,6 +2918,7 @@ function dbBind(t) {
         );
         b.textContent = on ? 'OK' : '✎';
         b.classList.toggle('pen', !on);
+        if (!on) NEWROWS = NEWROWS.filter(n => n.o !== S[t][+tr.dataset.ri]); /* ligne ajoutée validée par OK */
       })
   );
   main.querySelectorAll('[data-dup]').forEach(
@@ -2951,6 +2969,7 @@ function dbScreen(t, ed = -1) {
     cols.forEach(c => (o[c] = TXT.includes(c) ? '' : 0));
     o.name = 'Nouveau';
     S[t].unshift(o);
+    NEWROWS.push({ t, o }) /* 6.14.14 : supprimée si on change d'écran sans cliquer sur OK */;
     if (t === 'malts') recalcMalts();
     save();
     dbPatch(t, ro ? 0 : -1, 1);
@@ -3082,7 +3101,7 @@ function updParams() {
       em.value = m.toFixed(1);
       /* 6.10.1 : libellé recalculé (ex. « Chauffe eau de rinçage (12 → 78 °C) » suit la T° initiale de l’eau) */
       const nm = em.closest('tr').querySelector('input.nm');
-      if (nm && nm.value !== S.elec[i].name) nm.value = S.elec[i].name;
+      if (nm && nm.value !== tx(S.elec[i].name)) nm.value = tx(S.elec[i].name) /* 6.14.13 : libellé traduit */;
     }
     tk += k;
     tc += c;
@@ -3117,7 +3136,7 @@ function params() {
     `<div class="col2">${procPanel()}${coefPanel()}${reglagesPanel()}${unitsPanel()}${logoPanel()}</div><div class="col2">${waterPanel()}<div class="panel"><h3>Besoins en électricité<button data-al="elec">＋</button></h3><table><tr><th>Désignation</th><th>Puissance (W)</th><th>Durée (min)</th><th>kWh</th><th>Coût (€)</th><th></th></tr>${elecSync()
       .map(({ i, line }) => {
         const l = S.elec[i];
-        return `<tr class="ea" data-ek="${line.kind}"><td><input class="nm" readonly tabindex="-1" value="${esc(l.name)}"></td>${L('elec', i, 'w', l.w)}<td><input type="number" readonly tabindex="-1" id="em${i}"></td><td class="pc" id="pk${i}"></td><td class="pc" id="ec${i}"></td><td></td></tr>`;
+        return `<tr class="ea" data-ek="${line.kind}"><td><input class="nm" readonly tabindex="-1" value="${esc(tx(l.name))}"></td>${L('elec', i, 'w', l.w)}<td><input type="number" readonly tabindex="-1" id="em${i}"></td><td class="pc" id="pk${i}"></td><td class="pc" id="ec${i}"></td><td></td></tr>`;
       })
       .join(
         ''
@@ -3931,7 +3950,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.14.12',
+const VER = '6.14.15',
   MASH = [
     'Palier Saccharification',
     'Palier I',
@@ -4879,6 +4898,7 @@ function newRandom(R) {
 /* écran affiché (réaffiché au changement de langue : les valeurs traduites par tx() dans les champs ne le sont pas par le DOM) */
 let CURSCR = 'conception';
 function show(s) {
+  newRowDrop();
   CURSCR = s;
   bxUnlock();
   $('#nav').innerHTML = Object.entries(SCR)

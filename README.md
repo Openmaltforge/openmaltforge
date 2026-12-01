@@ -1,4 +1,4 @@
-# OpenMaltForge v6.14.12
+# OpenMaltForge v6.14.15
 
 Application de bureau de conception de recettes de bière : un binaire Go unique qui embarque l'interface
 (JavaScript sans framework) et gère la base SQLite, affichée dans une fenêtre d'application Chromium
@@ -8,7 +8,7 @@ Application de bureau de conception de recettes de bière : un binaire Go unique
 
 - **Linux** : installer `openmaltforge_<version>_amd64.deb` (menu « OpenMaltForge »), ou lancer directement `openmaltforge_<version>_linux_amd64`.
 - **Windows** : lancer `OpenMaltForge_<version>.exe`.
-- **macOS** : décompresser `OpenMaltForge_<version>_macos_apple_silicon.zip` (ou `_macos_intel.zip`), glisser
+- **macOS** : décompresser `OpenMaltForge_<version>_macos.zip` (application universelle : Apple Silicon et Intel), glisser
   `OpenMaltForge.app` dans Applications ; premier lancement par clic droit › Ouvrir (application non signée).
 
 La base est le fichier unique `~/OpenMaltForge/openmaltforge.sqlite`. Au premier lancement, la base d'OpenBrew 5.x

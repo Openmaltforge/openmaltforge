@@ -262,7 +262,7 @@
         <ul>
           <li><b>Linux</b>: installa il pacchetto <code>openmaltforge_&lt;versione&gt;_amd64.deb</code> (menu «OpenMaltForge») oppure avvia direttamente il programma <code>openmaltforge_&lt;versione&gt;_linux_amd64</code>.</li>
           <li><b>Windows</b>: avvia <code>OpenMaltForge_&lt;versione&gt;.exe</code>.</li>
-          <li><b>macOS</b>: decomprimi <code>OpenMaltForge_&lt;versione&gt;_macos_apple_silicon.zip</code> (Mac M1, M2…) o <code>…_macos_intel.zip</code>, trascina <code>OpenMaltForge.app</code> in Applicazioni; al primo avvio, clic destro sull’applicazione poi «Apri» (applicazione non firmata da Apple).</li>
+          <li><b>macOS</b>: decomprimi <code>OpenMaltForge_&lt;versione&gt;_macos.zip</code> (un’unica applicazione per tutti i Mac, Apple Silicon e Intel), trascina <code>OpenMaltForge.app</code> in Applicazioni; al primo avvio, clic destro sull’applicazione poi «Apri» (applicazione non firmata da Apple).</li>
         </ul>
         <p>
           OpenMaltForge si apre in una finestra propria (motore del browser Chrome, Chromium, Edge o Brave installato sul computer).
@@ -494,7 +494,7 @@
         </figure>
         <ul>
           <li>Una riga di <b>filtri</b> sotto le intestazioni (vedi <a href="#b-filtres">Filtri</a> più sotto); ordinamento con un clic sull’intestazione; <b>paginazione</b> di 15 righe.</li>
-          <li>A fine riga: <b>matita</b> (modificare la riga, altrimenti in sola lettura), <b>duplicare</b>, <b>carrello</b> (lista della spesa), <b>croce</b> (eliminare). Il <b>＋</b> dell’intestazione aggiunge una riga.</li>
+          <li>A fine riga: <b>matita</b> (modificare la riga, altrimenti in sola lettura), <b>duplicare</b>, <b>carrello</b> (lista della spesa), <b>croce</b> (eliminare). Il <b>＋</b> dell’intestazione aggiunge una riga, sempre visibile anche con un filtro attivo; se cambi schermata senza fare clic su <b>OK</b>, viene eliminata.</li>
           <li><b>Esporta CSV</b>, <b>Incolla CSV</b> (importare righe da un foglio di calcolo) e <b>Cancella tutto</b>.</li>
           <li>Note aromatiche su una scala da 0 a 5; malti, luppoli e lieviti si confrontano su un radar (fino a 5 nomi).</li>
           <li><b>Stili</b>: i 123 stili BJCP 2021 con descrizione, intervalli (IBU, SRM, OG, FG, ABV) e profili d’acqua; <b>＋ Stile</b> per aggiungerne uno. Gli stili «speciali» senza intervalli (DI, DF, IBU, SRM, ABV: 21B, 27, da 28 a 34) ricevono, per ogni intervallo mancante, il valore più basso e quello più alto di tutti gli stili, perché il bilancio e il calcolo restino coerenti.</li>
@@ -606,7 +606,7 @@
           <li><b>Lista della spesa al caricamento di una ricetta</b>: Chiedere (finestra a ogni caricamento dalla libreria), Svuotare e ricalcolare sempre, o Mantenere sempre.</li>
           <li><b>Riempimento automatico delle nuove ricette</b>: disattivato per impostazione predefinita, <b>＋ Nuova ricetta</b> crea una ricetta vuota; attivato, viene precompilata a caso con malti, luppoli e un lievito dei tuoi database, regolati sugli obiettivi.</li>
           <li><b>Salvataggio automatico</b>: attivo o no, e intervallo in minuti (0 = dopo ogni modifica). Se disattivato, solo il pulsante «Salva» scrive nel database.</li>
-          <li><b>Lingua</b> dell’interfaccia: francese, inglese, spagnolo, italiano, portoghese. Tutta l’interfaccia è tradotta, compreso il prompt della sezione «Da cercare» e questa documentazione (nelle lingue diverse dal francese, le schermate mostrano l’interfaccia in inglese).</li>
+          <li><b>Lingua</b> dell’interfaccia: francese, inglese, spagnolo, italiano, portoghese (una nuova installazione parte in inglese). Tutta l’interfaccia è tradotta, compreso il prompt della sezione «Da cercare» e questa documentazione (nelle lingue diverse dal francese, le schermate mostrano l’interfaccia in inglese).</li>
           <li><b>Esporta il database…</b>: scarica una copia <code>AAAAMMGG_openmaltforge.sqlite</code> dello stato visualizzato.</li>
           <li><b>Cambia database…</b>: sostituisce il database con il contenuto di un altro file <code>.sqlite</code>; il file viene verificato e aggiornato, e una copia del database attuale viene conservata in <code>sauvegardes/</code>.</li>
           <li><b>Crea un database…</b>: chiede il nome del nuovo database, poi se iniziare <b>con dei dati</b> (spuntare le tabelle da riempire: luppoli, malti, lieviti, acque, ingredienti, materiali di consumo, libreria di ricette, stili) o <b>senza dati</b> (database vuoto). Le tabelle spuntate ricevono i dati iniziali di OpenMaltForge; la libreria riprende le ricette del database attuale. Attrezzatura, processo, caratteri e gli altri parametri sono ripresi dal database attuale. Il nuovo database (<code>&lt;nome&gt;.sqlite</code>, nella cartella di OpenMaltForge) viene aperto subito; il precedente resta intatto.</li>

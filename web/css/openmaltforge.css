@@ -6106,3 +6106,40 @@ h3 .thsw.blsw {
 .bcards:not(.land) .bcard .bglass .bmug {
   height: 103px;
 }
+/* 6.14.13 — thème clair, fin des lignes des bases (malts, houblons, levures, eaux, ingrédients…) : icônes noires sans
+   fond gris (le fond de la ligne apparaît), croix rouge comme en thème sombre */
+:root.light table.db td.act button.pen,
+:root.light table.db td.act button.dup,
+:root.light table.db td.act button.cart,
+:root.light table.db td.act button.x {
+  background: transparent;
+  border-color: transparent;
+}
+:root.light table.db td.act button.pen,
+:root.light table.db td.act button.dup,
+:root.light table.db td.act button.pen svg.fa,
+:root.light table.db td.act button.dup svg.fa,
+:root.light table.db td.act button.pen .ic,
+:root.light table.db td.act button.dup .ic,
+:root.light table.db td.act button.cart:not(.on):not(.warn),
+:root.light table.db td.act button.cart:not(.on):not(.warn) svg.fa {
+  color: #000;
+}
+:root.light table.db td.act button.x {
+  color: #e5302a;
+}
+:root.light table.db td.act button.x:hover {
+  color: #c0170f;
+}
+/* 6.14.14 — thème clair : plus de fond clair derrière les entrées du menu (règle générale `.light button`) ; l'entrée
+   active garde son trait bleu */
+:root.light nav button,
+:root.light nav button.on {
+  background: transparent;
+}
+/* 6.14.15 — thème clair : icônes des fins de ligne (▲ ▼ ✎ ✕ du Process, des paliers…) sans fond gris clair ; le ＋ d'étape
+   et le OK d'une ligne en modification gardent leur cadre */
+:root.light td.pact button:not(.padd):not(.okb) {
+  background: transparent;
+  border-color: transparent;
+}

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Construit les livrables d'OpenMaltForge dans bin/<version>/ :
 #   OpenMaltForge_<v>.exe, openmaltforge_<v>_linux_amd64, openmaltforge_<v>_amd64.deb (+ archives .zip / .tar.gz),
-#   OpenMaltForge_<v>_macos_apple_silicon.zip et OpenMaltForge_<v>_macos_intel.zip (application .app)
+#   OpenMaltForge_<v>_macos.zip (application .app universelle : Apple Silicon et Intel dans le même programme)
 # Copie aussi l'icône à part (bin/<v>/icone/) et prépare le site de présentation (site/, binaires dans
 # site/telechargements/). La version est lue dans web/js/app.js (const VER). Rien n'est livré si une vérification échoue.
 # Variables : GO (commande go ; défaut ~/sdk/go1.24.13/bin/go s'il existe).
@@ -43,19 +43,22 @@ GOOS=linux GOARCH=amd64 "$GO" build -trimpath -ldflags "$LD" -o "$OUT/openmaltfo
 v=$("$OUT/openmaltforge_${VER}_linux_amd64" --version)
 [ "$v" = "OpenMaltForge $VER" ] || { echo "version du binaire : $v" >&2; exit 1; }
 
-echo "== macOS (application OpenMaltForge.app, Apple Silicon et Intel)"
+echo "== macOS (application OpenMaltForge.app universelle : Apple Silicon + Intel)"
+# 6.14.13 : un seul programme pour tous les Mac (l'ancien zip Apple Silicon ouvert sur un Mac Intel, ou l'inverse,
+# donnait « l'application n'est pas prise en charge sur ce Mac ») ; assemblé par scripts/lipo.py (lipo -create)
+M=$(mktemp -d)
+APP="$M/OpenMaltForge.app/Contents"
+mkdir -p "$APP/MacOS" "$APP/Resources"
 for A in arm64 amd64; do
-  N=$([ "$A" = arm64 ] && echo apple_silicon || echo intel)
-  M=$(mktemp -d)
-  APP="$M/OpenMaltForge.app/Contents"
-  mkdir -p "$APP/MacOS" "$APP/Resources"
-  GOOS=darwin GOARCH=$A "$GO" build -trimpath -ldflags "$LD" -o "$APP/MacOS/openmaltforge" ./cmd/openmaltforge
-  cp dev/icon/openmaltforge.icns "$APP/Resources/openmaltforge.icns"
-  sed "s/@VERSION@/$VER/g" packaging/macos/Info.plist > "$APP/Info.plist"
-  cp packaging/macos/LISEZMOI.txt "$M/LISEZMOI.txt"
-  (cd "$M" && zip -qry "$ROOT/$OUT/OpenMaltForge_${VER}_macos_${N}.zip" OpenMaltForge.app LISEZMOI.txt)
-  rm -rf "$M"
+  GOOS=darwin GOARCH=$A "$GO" build -trimpath -ldflags "$LD" -o "$M/omf_$A" ./cmd/openmaltforge
 done
+python3 scripts/lipo.py "$APP/MacOS/openmaltforge" "$M/omf_arm64" "$M/omf_amd64"
+rm -f "$M/omf_arm64" "$M/omf_amd64"
+cp dev/icon/openmaltforge.icns "$APP/Resources/openmaltforge.icns"
+sed "s/@VERSION@/$VER/g" packaging/macos/Info.plist > "$APP/Info.plist"
+cp packaging/macos/LISEZMOI.txt "$M/LISEZMOI.txt"
+(cd "$M" && zip -qry "$ROOT/$OUT/OpenMaltForge_${VER}_macos.zip" OpenMaltForge.app LISEZMOI.txt)
+rm -rf "$M"
 
 echo "== Paquet .deb"
 D=$(mktemp -d)
@@ -88,7 +91,7 @@ if [ -f site/index.html ]; then
   # fichiers compressés et paquet .deb seulement
   cp "$OUT/OpenMaltForge_${VER}_windows.zip" \
     "$OUT/openmaltforge_${VER}_linux_amd64.tar.gz" "$OUT/openmaltforge_${VER}_amd64.deb" \
-    "$OUT/OpenMaltForge_${VER}_macos_apple_silicon.zip" "$OUT/OpenMaltForge_${VER}_macos_intel.zip" site/telechargements/
+    "$OUT/OpenMaltForge_${VER}_macos.zip" site/telechargements/
   mkdir -p site/img/fr site/img/en
   for f in conception; do
     cp "web/doc/img/$f.jpg" site/img/fr/ && cp "web/doc/img/en/$f.jpg" site/img/en/

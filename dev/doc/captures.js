@@ -64,8 +64,8 @@ function binary() {
   await page.goto(url);
   await page.waitForFunction(() => typeof READY !== 'undefined' && READY, null, { timeout: 30000 });
   await page.waitForTimeout(2500);
-  if (LNG !== 'fr')
-    await page.evaluate(l => {
+  /* langue des captures (6.14.13 : l'application démarre en anglais sans langue choisie, donc aussi pour le français) */
+  await page.evaluate(l => {
       setLang(l);
       S.kv.equip.lang = l;
     }, LNG);

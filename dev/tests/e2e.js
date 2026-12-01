@@ -130,6 +130,11 @@ async function newPage(url, { init, viewport } = {}) {
   });
   page.on('dialog', d => d.accept());
   await page.addInitScript(() => {
+    /* 6.14.13 : l'application démarre en anglais sans langue choisie ; les tests sont écrits en français */
+    if (!window.__omfEn)
+      try {
+        if (!localStorage.getItem('bc_lang')) localStorage.setItem('bc_lang', 'fr');
+      } catch (e) {}
     window.__bcN = 0;
     window.__dlgs = []; /* textes des boîtes de dialogue validées automatiquement */
     const go = () => {
@@ -7366,6 +7371,79 @@ check(
         tr.ok && tr.prompt && tr.arh && tr.don && tr.promptFr,
         JSON.stringify(tr)
       );
+      /* 6.14.13 : traductions corrigées (infobulle du filtre Réalisé, logo des étiquettes, noms de phases, libellés
+         d'électricité) ; thème clair : icônes noires sans fond en fin de ligne des bases, croix rouge */
+      const t613 = await page.evaluate(async () => {
+        const w = ms => new Promise(r => setTimeout(r, ms)),
+          o = {},
+          E = S.kv.equip;
+        setLang('en');
+        o.flt = tx('Filtrer : Réalisé (1 ou oui = coche verte ; 0 ou non = sans coche)') === 'Filter: Achieved (1 or yes = green tick; 0 or no = no tick)';
+        o.logo = /^PNG, JPG or SVG — resized to 500 px/.test(tx('PNG, JPG ou SVG — redimensionné à 500 px maximum et enregistré dans la base. Repris sur toutes les étiquettes.'));
+        o.ph = tx('Phase 2 — Rinçage & Ébullition') === 'Phase 2 — Sparging & Boil' && tx('Phase 3 — Fermentation & Embouteillage') === 'Phase 3 — Fermentation & Bottling';
+        o.el = tx('Chauffe eau de rinçage (12 → 78 °C)') === 'Sparge water heating (12 → 78 °C)' && tx('Rinçage / Recirculation (78 °C)') === 'Sparge / Recirculation (78 °C)';
+        show('params');
+        await w(300);
+        o.elv = [...document.querySelectorAll('tr.ea input.nm')].every(i => !/Chauffe|Rinçage|Montée/.test(i.value));
+        setLang('fr');
+        const lt = !!(E.theme && E.theme.light);
+        if (!lt) document.getElementById('thsw').click();
+        show('malts');
+        await w(300);
+        const td = document.querySelector('table.db td.act'),
+          cs = b => getComputedStyle(b);
+        o.ic = ['button.pen', 'button.dup'].every(q => {
+          const b = td.querySelector(q);
+          return b && cs(b).backgroundColor === 'rgba(0, 0, 0, 0)' && cs(b.querySelector('svg') || b).color === 'rgb(0, 0, 0)';
+        });
+        o.x = cs(td.querySelector('button.x')).color === 'rgb(229, 48, 42)' && cs(td.querySelector('button.x')).backgroundColor === 'rgba(0, 0, 0, 0)';
+        if (!lt) document.getElementById('thsw').click();
+        show('conception');
+        return o;
+      });
+      /* 6.14.14 : écrans de base — ligne ajoutée par ＋ visible malgré un filtre, supprimée au changement d'écran sans
+         OK, gardée après OK ; thème clair : menu sans fond */
+      const nr = await page.evaluate(async () => {
+        const w = ms => new Promise(r => setTimeout(r, ms)),
+          o = {};
+        for (const t of ['eaux', 'malts', 'hops', 'yeasts', 'ings', 'conso']) {
+          const f0 = FLT[t];
+          show(t);
+          await w(150);
+          const n0 = S[t].length;
+          document.getElementById('add').click();
+          document.getElementById('add').click();
+          show('conception');
+          const n1 = S[t].length;
+          FLT[t] = { name: 'zzzz' };
+          show(t);
+          await w(150);
+          document.getElementById('add').click();
+          const vis = [...document.querySelectorAll('table.db tr[data-ri]')].filter(tr => tr.style.display !== 'none');
+          const okb = vis[0] && vis[0].querySelector('button[data-ed]');
+          if (okb) okb.click();
+          FLT[t] = f0 || {};
+          show('conception');
+          const n2 = S[t].length;
+          const i = S[t].findIndex(x => x.name === 'Nouveau');
+          if (i >= 0) S[t].splice(i, 1);
+          o[t] = n1 === n0 && vis.length === 1 && okb && okb.textContent !== 'OK' && n2 === n0 + 1;
+        }
+        const lt = !!(S.kv.equip.theme && S.kv.equip.theme.light);
+        if (!lt) document.getElementById('thsw').click();
+        o.nav = [...document.querySelectorAll('#nav button')].every(b => getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)');
+        /* 6.14.15 : icônes ▲ ▼ ✎ ✕ des fins de ligne (Process, paliers) sans fond en thème clair */
+        show('params');
+        await w(200);
+        const pb = [...document.querySelectorAll('td.pact button:not(.padd):not(.okb)')];
+        o.pact = pb.length > 0 && pb.every(b => getComputedStyle(b).backgroundColor === 'rgba(0, 0, 0, 0)');
+        show('conception');
+        if (!lt) document.getElementById('thsw').click();
+        save();
+        return o;
+      });
+      check('écrans de base (6.14.14) : ligne ajoutée par ＋ visible malgré un filtre, supprimée au changement d’écran sans OK, gardée après OK ; menu sans fond en thème clair ; (6.14.15) icônes de fin de ligne sans fond', Object.values(nr).every(Boolean), JSON.stringify(nr));
+      check('traductions corrigées (6.14.13 : filtre Réalisé, logo, phases, électricité) ; thème clair : icônes noires sans fond en fin de ligne des bases, croix rouge', Object.values(t613).every(Boolean), JSON.stringify(t613));
     }
     check('aucune erreur JavaScript pendant tout le scénario', errs.length === 0, errs.join(' | '));
     errs.length = 0;
@@ -7818,12 +7896,25 @@ async function scenarioI18n() {
     port = 5900 + Math.floor(Math.random() * 90),
     srv = await startStatic(dir, port);
   try {
+    /* 6.14.13 : installation neuve (aucune langue choisie, ni dans la base ni dans le profil du navigateur) = anglais */
+    {
+      const p0 = await newPage(srv.url, { init: FSA + ";try{localStorage.removeItem('bc_lang')}catch(e){}" });
+      await p0.waitForFunction(() => typeof READY !== 'undefined' && READY, null, { timeout: 15000 });
+      await p0.waitForTimeout(500);
+      const en = await p0.evaluate(() => ({
+        lang: LANG,
+        db: S.kv.equip.lang || '',
+        nav: [...document.querySelectorAll('#nav button')].map(x => x.textContent.trim()).join('|')
+      }));
+      check('langue par défaut d’une installation neuve : anglais (6.14.13)', en.lang === 'en' && !en.db && /Library/.test(en.nav) && !/Bibliothèque/.test(en.nav), JSON.stringify(en));
+      await p0.context().close();
+    }
     const page = await newPage(srv.url, { init: FSA });
     await openDb(page);
     await wait(2500);
     const navT = () => page.$$eval('#nav button', e => e.map(x => x.textContent.trim()));
     check(
-      'langue par défaut : français',
+      'langue des tests : français (choix mémorisé dans le profil du navigateur)',
       (await navT()).includes('Bibliothèque') && (await page.evaluate(() => LANG === 'fr' && S.kv.equip.lang !== 'en'))
     );
     await nav(page, 'params');
