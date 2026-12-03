@@ -736,6 +736,15 @@ document.addEventListener('click', e => {
   save();
   biblio();
 });
+/* 6.14.21 : écran trop étroit pour une carte paysage (fenêtre < 520 px) : cartes toujours en portrait et sélecteur
+   masqué ; le choix enregistré (E.bland) revient dès que la largeur le permet. Vue redessinée au franchissement du seuil. */
+const BX_LAND = typeof matchMedia === 'function' ? matchMedia('(min-width: 520px)') : null;
+const bxLandOk = () => !BX_LAND || BX_LAND.matches;
+const bxLand = () => !!(S.kv && S.kv.equip.bland) && bxLandOk();
+if (BX_LAND && BX_LAND.addEventListener)
+  BX_LAND.addEventListener('change', () => {
+    if (CURSCR === 'biblio' && S.kv && S.kv.equip.bview === 'cards') biblio();
+  });
 /* 6.14.3 : ＋ Nouvelle recette remplie au hasard (malts, houblons, levure) seulement si activé ; désactivé par défaut */
 document.addEventListener('change', e => {
   if (!e.target || e.target.id !== 'autofill' || !S.kv) return;
@@ -1063,6 +1072,14 @@ async function adjust() {
     return err('Les cibles sont vides : saisissez une DI cible (ex. 1.060) et des IBU cibles.');
   if (!(og > 1.01 && og < 1.2) || !(ib > 0)) return err('Valeurs invalides : DI entre 1.010 et 1.200, IBU > 0.');
   let c = compute();
+  if (c.pts <= 0) {
+    /* 6.14.19 : malts à 0 g (nom reconnu dans la base) : poids de départ de 1 kg chacun, puis ajustement à la DI cible
+       (avant, 0 × facteur restait 0 et le calcul échouait, ex. recette vide puis malts ajoutés) */
+    const z = R.malts.filter(m => !(+m.g > 0) && find('malts', m.n));
+    z.forEach(m => (m.g = 1000));
+    c = compute();
+    if (c.pts <= 0) z.forEach(m => (m.g = 0));
+  }
   if (c.pts <= 0) return err('Aucun malt reconnu (ou poids nul) : impossible d’ajuster la DI.');
   pclr('malts');
   pclr('hops');
@@ -1071,6 +1088,14 @@ async function adjust() {
   const f = ((og - 1) * 1000) / c.pts;
   R.malts.forEach(x => (x.g = Math.round(x.g * f)));
   c = compute();
+  if (c.ibu <= 0) {
+    /* 6.14.16 : houblons à 0 g (nom reconnu, temps > 0, usage compté dans les IBU) : poids de départ de 1 g, puis
+       ajustement à l'IBU cible comme les autres (avant, 0 × facteur restait 0 et le calcul échouait) */
+    const z = R.hops.filter(h => !(+h.g > 0) && find('hops', h.n) && +h.t > 0 && (S.kv.equip.coef[h.use] ?? 1) > 0);
+    z.forEach(h => (h.g = 1));
+    c = compute();
+    if (c.ibu <= 0) z.forEach(h => (h.g = 0));
+  }
   if (c.ibu <= 0)
     return err(
       'Aucun houblon contributif (nom reconnu, poids, temps, usage ≠ Dry hop) : impossible d’ajuster les IBU.'
@@ -2639,7 +2664,7 @@ const nrm = v =>
     .toLowerCase();
 function fltRow(t, keys, tx) {
   const num = c => (S[t] || []).some(x => isNum(x[c]));
-  return `<tr class="flt">${keys.map(c => `<th><input class="fi" data-ft="${t}" data-fc="${c}" ${tx.includes(c) ? `list="fl-${t}-${c}"` : ''} value="${esc((FLT[t] || {})[c] || '')}" placeholder="filtrer…"${num(c) ? ` title="${esc('Filtre numérique : 3 ou =3, <3, >4, <=3, >=4, !=3, [2;4] (bornes incluses), ]2;4[ (exclues), ]2;4], [2;4[, 2;4 (égal à 2 ou 4)')}"` : ''} autocomplete="off">${tx.includes(c) ? `<datalist id="fl-${t}-${c}"></datalist>` : ''}</th>`).join('')}<th><button class="fx" onclick="fltClear('${t}')" title="Effacer tous les filtres et revenir au tri par nom croissant"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M16.2 3.8l4 4a1.6 1.6 0 010 2.3L11 19.3H6.6L3.8 16.5a1.6 1.6 0 010-2.3l10.1-10.4a1.6 1.6 0 012.3 0z"/><path d="M8.5 9.3l6.2 6.2M10.5 19.3H21"/></svg></button></th></tr>`;
+  return `<tr class="flt">${keys.map(c => `<th><input class="fi" data-ft="${t}" data-fc="${c}" ${tx.includes(c) ? `list="fl-${t}-${c}"` : ''} value="${esc((FLT[t] || {})[c] || '')}" placeholder="filtrer…"${num(c) ? ` title="${esc(FNUMTIP)}"` : ''} autocomplete="off">${tx.includes(c) ? `<datalist id="fl-${t}-${c}"></datalist>` : ''}</th>`).join('')}<th><button class="fx" onclick="fltClear('${t}')" title="Effacer tous les filtres et revenir au tri par nom croissant"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M16.2 3.8l4 4a1.6 1.6 0 010 2.3L11 19.3H6.6L3.8 16.5a1.6 1.6 0 010-2.3l10.1-10.4a1.6 1.6 0 012.3 0z"/><path d="M8.5 9.3l6.2 6.2M10.5 19.3H21"/></svg></button></th></tr>`;
 }
 function fltClear(t) {
   FLT[t] = {};
@@ -2745,8 +2770,29 @@ function fltNumEq(el) {
   fltInput(el);
 }
 document.addEventListener('change', e => {
-  if (e.target.classList && e.target.classList.contains('fi')) fltNumEq(e.target);
+  if (!e.target.classList || !e.target.classList.contains('fi')) return;
+  if (e.target.dataset.bf) return;
+  fltNumEq(e.target);
 });
+/* 6.14.22 / 6.14.23 : Bibliothèque, colonne de nombres : « 3 » réécrit « =3 » en quittant le champ (focusout, car le
+   champ est recréé à chaque frappe : pas de « change ») ; différé, et seulement si le champ est encore affiché (un champ
+   retiré par le redessin envoie aussi focusout : redessin imbriqué = NotFoundError) */
+document.addEventListener('focusout', e => {
+  const el = e.target,
+    c = el && el.dataset && el.dataset.bf;
+  if (!c || BIBNUM[c] === undefined) return;
+  setTimeout(() => {
+    const v = el.value.trim();
+    if (!el.isConnected || !new RegExp('^' + FNUM + '$').test(v)) return;
+    FLT.biblio = FLT.biblio || {};
+    FLT.biblio[c] = '=' + v;
+    biblio();
+  });
+});
+const FNUMTIP =
+    'Filtre numérique : 3 ou =3, <3, >4, <=3, >=4, !=3, [2;4] (bornes incluses), ]2;4[ (exclues), ]2;4], [2;4[, 2;4 (égal à 2 ou 4)',
+  /* 6.14.22 : colonnes de nombres de la Bibliothèque → décimales affichées */
+  BIBNUM = { og: 3, fg: 3, ibu: 1, ebc: 0, abv: 1 };
 const isNum = x => x !== '' && x !== null && x !== undefined && !isNaN(fnum(x));
 function fltApply(t) {
   const act = Object.entries(FLT[t] || {}).filter(([, v]) => v !== ''),
@@ -3661,6 +3707,36 @@ document.addEventListener('keydown', e => {
   t.dispatchEvent(new Event('change', { bubbles: true }));
   procEdit(t.closest('tr'), false);
 });
+/* 6.14.17 : Paliers d’empâtage (Conception) — champs en lecture seule ; ✎ en bout de ligne les rend modifiables
+   jusqu’au clic sur OK (ou Entrée). En modification, le nom brut remplace le nom traduit affiché. */
+function mashEdit(tr, on) {
+  const b = tr.querySelector('[data-med]'),
+    r = S.kv.recipe.mash[+b.dataset.med],
+    nm = tr.querySelector('input[data-mf="k"]');
+  tr.querySelectorAll('input').forEach(x => (on ? x.removeAttribute('readonly') : x.setAttribute('readonly', '')));
+  b.textContent = on ? 'OK' : '✎';
+  b.title = noIc(tx(on ? 'Valider' : 'Modifier'));
+  b.classList.toggle('okb', on);
+  tr.classList.toggle('ped', on);
+  if (nm && r) nm.value = on ? r.k || '' : tx(r.k || '');
+  if (on && nm) {
+    nm.focus();
+    nm.select();
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-med]');
+  if (!b) return;
+  const tr = b.closest('tr');
+  mashEdit(tr, !tr.classList.contains('ped'));
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key !== 'Enter' || !t.closest || !t.closest('.mtab tr.ped')) return;
+  e.preventDefault();
+  t.dispatchEvent(new Event('change', { bubbles: true }));
+  mashEdit(t.closest('tr'), false);
+});
 /* après un ajout : la nouvelle ligne s’ouvre en modification */
 function procOpen(sel) {
   const tr = document.querySelector(sel);
@@ -3950,7 +4026,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.14.15',
+const VER = '6.14.24',
   MASH = [
     'Palier Saccharification',
     'Palier I',
@@ -3976,7 +4052,7 @@ const mshort = r => {
 };
 const mashPanel = () => {
   ensureMash();
-  return `<div class="panel"><h3>Paliers d’empâtage<button data-madd="1" title="Ajouter une ligne">＋</button></h3><table class="mtab"><tr><th>Étape</th><th>°C</th><th>Min</th><th></th></tr>${S.kv.recipe.mash.map((r, i) => `<tr><td><input class="nm" data-mi="${i}" data-mf="k" value="${esc(tx(r.k))}"></td>${['t', 'm'].map(f => `<td><input type="number" min="0" step="1" data-mi="${i}" data-mf="${f}" value="${r[f]}"></td>`).join('')}<td class="pact"><button class="x" data-mm="${i}:-1" title="Monter">▲</button><button class="x" data-mm="${i}:1" title="Descendre">▼</button><button class="x" data-mdel="${i}" title="Supprimer">✕</button></td></tr>`).join('')}</table></div>`;
+  return `<div class="panel"><h3>Paliers d’empâtage<button data-madd="1" title="Ajouter une ligne">＋</button></h3><table class="mtab"><tr><th>Étape</th><th>°C</th><th>Min</th><th></th></tr>${S.kv.recipe.mash.map((r, i) => `<tr tabindex="-1"><td><input class="nm" readonly data-mi="${i}" data-mf="k" value="${esc(tx(r.k))}"></td>${['t', 'm'].map(f => `<td><input type="number" readonly min="0" step="1" data-mi="${i}" data-mf="${f}" value="${r[f]}"></td>`).join('')}<td class="pact"><button class="x" data-mm="${i}:-1" title="Monter">▲</button><button class="x" data-mm="${i}:1" title="Descendre">▼</button><button class="x" data-med="${i}" title="Modifier">✎</button><button class="x" data-mdel="${i}" title="Supprimer">✕</button></td></tr>`).join('')}</table></div>`;
 };
 const fd = d => (d ? d.split('-').reverse().join('/') : ''),
   hh = s =>
@@ -4536,6 +4612,7 @@ function biblio() {
     );
   }
   const BFC = ['name', 'brasseur', 'embou', 'style', 'og', 'fg', 'ibu', 'ebc', 'abv', 'malts', 'hops', 'yeasts'],
+    BFN = BIBNUM,
     bfs = x => ({
       name: x.name,
       brasseur: x.brasseur,
@@ -4561,6 +4638,11 @@ function biblio() {
         if (c === 'embou') {
           const q = nrm(v).trim();
           return bfYes.includes(q) ? !!x.embou : bfNo.includes(q) ? !x.embou : true;
+        }
+        /* 6.14.22 : colonnes de nombres = mêmes expressions que les bases (numFilter), valeur à la précision affichée */
+        if (BFN[c] !== undefined) {
+          const f = numFilter(v);
+          if (f) return isFinite(+x[c]) && x[c] !== '' && x[c] != null && f(+(+x[c]).toFixed(BFN[c]));
         }
         return nrm(o[c]).includes(nrm(v));
       });
@@ -4599,13 +4681,13 @@ function biblio() {
     bfi = c =>
       c === 'style'
         ? `<span class="fselr bfsty"><select class="ssel" hidden><option value=""></option>${S.styles.map(s => `<option${s.name === (FLT.biblio || {}).style ? ' selected' : ''}>${hh(s.name)}</option>`).join('')}</select><input class="fi sin" data-bf="style" data-ph="${esc(cv ? BFL.style : 'filtrer…')}" value="${esc((FLT.biblio || {}).style || '')}" placeholder="${cv ? BFL.style : 'filtrer…'}" title="Filtrer : ${BFL.style} — liste déroulante ou saisie avec autocomplétion (3 lettres min.)" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false"></span>`
-        : `<input class="fi" data-bf="${c}" value="${esc((FLT.biblio || {})[c] || '')}" placeholder="${cv ? BFL[c] : 'filtrer…'}" title="Filtrer : ${BFL[c]}${c === 'embou' ? ' (1 ou oui = coche verte ; 0 ou non = sans coche)' : ''}" autocomplete="off">`,
+        : `<input class="fi" data-bf="${c}" value="${esc((FLT.biblio || {})[c] || '')}" placeholder="${cv ? BFL[c] : 'filtrer…'}" title="${BFN[c] !== undefined ? esc(FNUMTIP) : `Filtrer : ${BFL[c]}${c === 'embou' ? ' (1 ou oui = coche verte ; 0 ou non = sans coche)' : ''}`}" autocomplete="off">`,
     bfx = `<button class="fx" id="bfclr" title="Effacer tous les filtres et revenir au tri par nom croissant"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M16.2 3.8l4 4a1.6 1.6 0 010 2.3L11 19.3H6.6L3.8 16.5a1.6 1.6 0 010-2.3l10.1-10.4a1.6 1.6 0 012.3 0z"/><path d="M8.5 9.3l6.2 6.2M10.5 19.3H21"/></svg></button>`,
     bfRow = `<tr class="flt"><th>${bfi('name')}</th><th>${bfi('brasseur')}</th><th class="ckc">${bfi('embou')}</th><th>${bfi('style')}</th><th>${bfi('og')}</th><th>${bfi('fg')}</th><th>${bfi('ibu')}</th><th>${bfi('ebc')}</th><th>${bfi('abv')}</th><th>${bfi('malts')}</th><th>${bfi('hops')}</th><th>${bfi('yeasts')}</th><th>${bfx}</th></tr>`,
     bfBar = `<div class="bflt noprint">${BFC.map(bfi).join('')}${bfx}</div>`;
   const th = (c, l, x) =>
     `<th class="srt${x || ''}" data-sort="${c}"${c === 'embou' ? ' title="Coche verte = date de brassage renseignée"' : ''}>${l}${arrow('biblio', c)}</th>`;
-  main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>Bibliothèque de recettes (${fa.length ? L.length + ' / ' : ''}${S.biblio.length})<button id="bview" title="Basculer entre la vue liste et la vue cartes">${cv ? '☰ Vue liste' : '▦ Vue cartes'}</button>${cv ? `<button id="bland" class="thsw blsw${S.kv.equip.bland ? ' dark' : ''}" role="switch" aria-checked="${S.kv.equip.bland ? 'true' : 'false'}" title="${S.kv.equip.bland ? 'Passer les cartes en portrait' : 'Passer les cartes en paysage'}"><span class="thk"></span>${ic('paysage').replace('<svg class="', '<svg class="thmo ')}${ic('portrait').replace('<svg class="', '<svg class="thsu ')}</button>` : ''}<label class="btn">Import beer.xml<input type="file" id="bximp" accept=".xml,.beerxml,text/xml" multiple hidden></label><label class="btn" title="Importer une recette depuis un PDF (Brewfather, BeerSmith)">Import PDF<input type="file" id="pdfimp" accept=".pdf,application/pdf" multiple hidden></label></h3>${cv ? bxCards(L, bfBar) : ''}<div class="scr"${cv ? ' style="display:none"' : ''}><table class="db lib"><colgroup><col class="c-nm"><col class="c-br"><col class="c-ok"><col class="c-st"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-l"><col class="c-l"><col class="c-l"><col></colgroup>${cv ? '' : bfRow}<tr class="hd">${th('name', 'Nom')}${th('brasseur', 'Brasseur')}${th('embou', 'Réalisé', ' ckc')}${th('style', 'Style')}${th('og', 'DI')}${th('fg', 'DF')}${th('ibu', 'IBU')}${th('ebc', 'EBC')}${th('abv', 'ABV %')}${th('malts', 'Malts')}${th('hops', 'Houblons')}${th('yeasts', 'Levures')}<th></th></tr>${rows || '<tr><td colspan="13" style="padding:18px;color:var(--m)">' + (fa.length ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée. Utilisez « Sauvegarder » (en haut à droite) : la recette en cours de conception est ajoutée à la bibliothèque.') + '</td></tr>'}</table></div>${paged ? `<div class="pager noprint">${pgBar('biblio', L.length)}</div>` : ''}</div>`;
+  main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>Bibliothèque de recettes (${fa.length ? L.length + ' / ' : ''}${S.biblio.length})<button id="bview" title="Basculer entre la vue liste et la vue cartes">${cv ? '☰ Vue liste' : '▦ Vue cartes'}</button>${cv && bxLandOk() ? `<button id="bland" class="thsw blsw${S.kv.equip.bland ? ' dark' : ''}" role="switch" aria-checked="${S.kv.equip.bland ? 'true' : 'false'}" title="${S.kv.equip.bland ? 'Passer les cartes en portrait' : 'Passer les cartes en paysage'}"><span class="thk"></span>${ic('paysage').replace('<svg class="', '<svg class="thmo ')}${ic('portrait').replace('<svg class="', '<svg class="thsu ')}</button>` : ''}<label class="btn">Import beer.xml<input type="file" id="bximp" accept=".xml,.beerxml,text/xml" multiple hidden></label><label class="btn" title="Importer une recette depuis un PDF (Brewfather, BeerSmith)">Import PDF<input type="file" id="pdfimp" accept=".pdf,application/pdf" multiple hidden></label></h3>${cv ? bxCards(L, bfBar) : ''}<div class="scr"${cv ? ' style="display:none"' : ''}><table class="db lib"><colgroup><col class="c-nm"><col class="c-br"><col class="c-ok"><col class="c-st"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-l"><col class="c-l"><col class="c-l"><col></colgroup>${cv ? '' : bfRow}<tr class="hd">${th('name', 'Nom')}${th('brasseur', 'Brasseur')}${th('embou', 'Réalisé', ' ckc')}${th('style', 'Style')}${th('og', 'DI')}${th('fg', 'DF')}${th('ibu', 'IBU')}${th('ebc', 'EBC')}${th('abv', 'ABV %')}${th('malts', 'Malts')}${th('hops', 'Houblons')}${th('yeasts', 'Levures')}<th></th></tr>${rows || '<tr><td colspan="13" style="padding:18px;color:var(--m)">' + (fa.length ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée. Utilisez « Sauvegarder » (en haut à droite) : la recette en cours de conception est ajoutée à la bibliothèque.') + '</td></tr>'}</table></div>${paged ? `<div class="pager noprint">${pgBar('biblio', L.length)}</div>` : ''}</div>`;
   bxScrollInit();
   if (paged) pgFill(main.querySelector('table.lib'), LV.length);
   {
@@ -4897,7 +4979,27 @@ function newRandom(R) {
 }
 /* écran affiché (réaffiché au changement de langue : les valeurs traduites par tx() dans les champs ne le sont pas par le DOM) */
 let CURSCR = 'conception';
+/* 6.14.20 : petits écrans (≤ 768 px) — menu replié derrière le bouton ☰ (#navtog), refermé au choix d'un écran */
+function navOpen(on) {
+  const h = document.querySelector('header'),
+    b = document.getElementById('navtog');
+  if (!h || !b) return;
+  h.classList.toggle('navopen', on);
+  b.setAttribute('aria-expanded', on ? 'true' : 'false');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#navtog');
+  if (b) {
+    if (!b.firstChild) b.innerHTML = ic('menu');
+    navOpen(!document.querySelector('header').classList.contains('navopen'));
+  } else if (document.querySelector('header.navopen') && !e.target.closest('#nav')) navOpen(false);
+});
 function show(s) {
+  navOpen(false);
+  {
+    const b = document.getElementById('navtog');
+    if (b && !b.firstChild) b.innerHTML = ic('menu');
+  }
   newRowDrop();
   CURSCR = s;
   bxUnlock();
@@ -4984,6 +5086,9 @@ document.addEventListener('click', async e => {
     S.kv.recipe.mash.push({ k: 'Palier', t: '', m: '', role: '' });
     conception();
     save();
+    /* 6.14.17 : la ligne ajoutée s'ouvre en modification (champs en lecture seule sinon) */
+    const b = document.querySelector(`[data-med="${S.kv.recipe.mash.length - 1}"]`);
+    if (b) mashEdit(b.closest('tr'), true);
   } else if (d.mdel !== undefined) {
     ensureMash();
     S.kv.recipe.mash.splice(+d.mdel, 1);
@@ -5855,7 +5960,7 @@ if (typeof document !== 'undefined')
     if (e === 'ratio' || w === 'ratio') return 'Ratio eau/grain saisi dans l’écran Conception.';
     if (el.dataset.t && el.dataset.c === 'ppg') return 'PPG = potentiel (L°/kg) ÷ 8,345 (calculé).';
     if (el.dataset.t && el.dataset.c === 'b46') return 'B46 = potentiel (L°/kg) ÷ 383,6 (calculé).';
-    if (el.dataset.t || el.closest('.ptab')) return 'Lecture seule : cliquez sur ✎ en fin de ligne pour modifier.';
+    if (el.dataset.t || el.closest('.ptab') || el.closest('.mtab')) return 'Lecture seule : cliquez sur ✎ en fin de ligne pour modifier.';
     return el.dataset.tip0 || 'Champ en lecture seule.';
   }
   window.roTip = tip;

@@ -7443,6 +7443,31 @@ check(
         return o;
       });
       check('écrans de base (6.14.14) : ligne ajoutée par ＋ visible malgré un filtre, supprimée au changement d’écran sans OK, gardée après OK ; menu sans fond en thème clair ; (6.14.15) icônes de fin de ligne sans fond', Object.values(nr).every(Boolean), JSON.stringify(nr));
+      /* 6.14.16 : Calculer avec un houblon à 0 g (ébullition) : poids trouvé pour l'IBU cible (avant : erreur « Aucun
+         houblon contributif ») ; dry hop seul à 0 g : toujours l'erreur */
+      const z0 = await page.evaluate(async () => {
+        const R = S.kv.recipe,
+          r0 = JSON.stringify(R),
+          o = {},
+          h0 = S.hops.find(h => +h.alpha_min > 0) || S.hops[0];
+        R.hops = [{ n: h0.name, g: 0, use: 'Ébullition', t: 20 }];
+        /* 6.14.19 : malts aussi à 0 g (recette vide puis lignes ajoutées) */
+        R.malts = R.malts.slice(0, 2).map(m => ({ ...m, g: 0 }));
+        R.ogT = 1.055;
+        R.ibuT = 40;
+        show('conception');
+        await adjust();
+        const c = compute();
+        o.ok = R.hops[0].g > 0 && R.malts.every(m => m.g > 0) && Math.abs(c.ibu - 40) < 0.6 && Math.abs(c.og - 1.055) < 0.0015;
+        R.hops = [{ n: h0.name, g: 0, use: 'Dry hop', t: 3 }];
+        show('conception');
+        await adjust();
+        o.dry = R.hops[0].g === 0 && /Aucun houblon contributif/.test(document.querySelector('#hbar').textContent);
+        S.kv.recipe = JSON.parse(r0);
+        show('conception');
+        return o;
+      });
+      check('Calculer (6.14.16 / 6.14.19) : malts et houblon à 0 g ajustés à la DI et à l’IBU cibles ; dry hop seul à 0 g = message d’erreur', z0.ok && z0.dry, JSON.stringify(z0));
       check('traductions corrigées (6.14.13 : filtre Réalisé, logo, phases, électricité) ; thème clair : icônes noires sans fond en fin de ligne des bases, croix rouge', Object.values(t613).every(Boolean), JSON.stringify(t613));
     }
     check('aucune erreur JavaScript pendant tout le scénario', errs.length === 0, errs.join(' | '));

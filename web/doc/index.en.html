@@ -280,6 +280,7 @@
         </figure>
         <ul>
           <li><b>Menu</b>: Design, Library, the databases (Malts, Hops, Yeasts, Waters, Styles, Ingredients, Consumables), HTML, Labels, Brew sheet, Settings, then the <b>Documentation</b> icon (open book) that shows this page.</li>
+          <li><b>Small screens</b> (tablet, phone, narrow window): the display adapts to the width; below 768 px, the menu folds behind the <b>☰</b> button at the top left, and large tables scroll horizontally within their section.</li>
           <li><b>Save</b>: immediately writes all the data to the database. An automatic save also takes place (every 5 minutes by default, adjustable in Settings › General settings).</li>
           <li><b>“Database: openmaltforge” indicator</b> (name of the open database, without “.sqlite”): green when everything is saved. If there is a problem (program closed, write refused), an orange warning appears; a click retries the save.</li>
           <li><b>Notification area</b> (under the menu): temporary messages in green (save, calculation), errors in red, persistent warnings in orange (for example a mash ratio too high for the tun). Several messages are shown side by side.</li>
@@ -353,7 +354,7 @@
         <h3 id="c-process">Rests, water quantities, priming</h3>
         <figure class="half">
           <img src="img/en/conception-paliers.jpg" alt="Mash rests" />
-          <figcaption>Mash rests: temperature and duration of each step; arrows to reorder, cross to delete.</figcaption>
+          <figcaption>Mash rests: temperature and duration of each step; arrows to reorder, cross to delete. The fields are read-only: the <b>pencil</b> at the end of the row makes them editable until you click <b>OK</b> (or press <kbd>Enter</kbd>); a row added with ＋ opens directly for editing. Clicking a row highlights it.</figcaption>
         </figure>
         <figure class="half">
           <img src="img/en/conception-eau-quantites.jpg" alt="Water quantities" />
@@ -464,7 +465,7 @@
           <li><b>PDF</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>): creates the recipe PDF (brew sheet with the “Classic” look, A4), saved in the downloads folder under the recipe name. <b>Export beer.xml</b> (<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M4.226 20.925A2 2 0 0 0 6 22h12a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v3.127"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m5 11-3 3"/><path d="m5 17-3-3h10"/></svg>): saves the recipe as <code>beer.xml</code> (BeerXML 1.0), readable by BeerSmith, Brewfather… and by the OpenMaltForge import.</li>
           <li><b>Pencil</b>: opens the recipe in the Design screen. <b>Cross</b>: deletes it (after confirmation).</li>
           <li>Columns: name, brewer, achieved, style, OG, FG, IBU, EBC, ABV, malts, hops, yeasts; a row of filters and sorting by clicking the header. The eraser button clears all the filters.</li>
-          <li><b>Card view</b>: display as cards; the <b>OpenMaltForge mug</b> takes the colour of the beer. The <b>portrait / landscape</b> switch (same design as the theme switch, with portrait and landscape icons), next to the view button, shows the cards in width: the mug on the left, the same values on the right, the icons at the top (choice remembered). A <b>click on a card</b> opens the recipe sheet (read-only); the <b>pencil ✎</b>, among the icons that appear when hovering over the card, opens it in Design. The fields of the cards are read-only.</li>
+          <li><b>Card view</b>: display as cards; the <b>OpenMaltForge mug</b> takes the colour of the beer. The <b>portrait / landscape</b> switch (same design as the theme switch, with portrait and landscape icons), next to the view button, shows the cards in width: the mug on the left, the same values on the right, the icons at the top (choice remembered). When the window is too narrow for a landscape card (under 520 px), cards are always shown in portrait and the switch disappears; your choice comes back as soon as the width allows. A <b>click on a card</b> opens the recipe sheet (read-only); the <b>pencil ✎</b>, among the icons that appear when hovering over the card, opens it in Design. The fields of the cards are read-only.</li>
           <li><b>Brew number</b>: <code>year#rank</code> (e.g. <code>2026#12</code>), rank by brewing date among the recipes of the year, imported recipes excluded. It appears on the labels and in the HTML.</li>
         </ul>
         <h3 id="bi-import">Importing a recipe</h3>

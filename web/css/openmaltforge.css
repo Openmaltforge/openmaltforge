@@ -6143,3 +6143,189 @@ h3 .thsw.blsw {
   background: transparent;
   border-color: transparent;
 }
+/* 6.14.17 — Paliers d’empâtage : champs en lecture seule (aspect texte) ; ligne en modification (crayon ✎) comme le
+   Process : fond de saisie et bordure jaune */
+.mtab input[readonly] {
+  background: transparent !important;
+  border-color: transparent !important;
+  cursor: default;
+}
+.mtab tr.ped input {
+  background: var(--in) !important;
+  border: 1px solid var(--y) !important;
+  color: var(--t) !important;
+  cursor: text !important;
+}
+.light .mtab tr.ped input {
+  background: #fff !important;
+}
+.mtab input[type='number'] {
+  width: 64px !important;
+}
+.mtab input.nm {
+  width: 100%;
+  box-sizing: border-box;
+}
+.mtab td.pact button[data-med].okb {
+  background: #2f3a49 !important;
+  border: 1px solid var(--bl) !important;
+  border-radius: 3px !important;
+  color: var(--t) !important;
+  padding: 2px 7px !important;
+  font-size: 12px !important;
+}
+:root.light .mtab td.pact button[data-med].okb {
+  background: #f4f6f9 !important;
+}
+.mtab td.pact button:not(.okb) {
+  padding: 0 1px;
+}
+/* 6.14.18 — Paliers d’empâtage : la ligne cliquée est en surbrillance, comme dans les bases (malts, houblons…) */
+table.mtab tr:focus-within > td {
+  background: rgba(255, 200, 60, 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 200, 60, 0.55),
+    inset 0 -1px 0 rgba(255, 200, 60, 0.55);
+}
+table.mtab tr:focus-within > td:first-child {
+  box-shadow:
+    inset 3px 0 0 var(--y),
+    inset 0 1px 0 rgba(255, 200, 60, 0.55),
+    inset 0 -1px 0 rgba(255, 200, 60, 0.55);
+}
+.light table.mtab tr:focus-within > td {
+  background: rgba(255, 170, 0, 0.18) !important;
+}
+table.mtab tr[tabindex]:focus {
+  outline: none;
+}
+/* ====================================================================================================================
+   6.14.20 — Design responsive (ordinateur, tablette, téléphone) : rien ne déborde de la page ; les grands tableaux
+   défilent horizontalement dans leur section ; menu replié derrière ☰ sous 768 px
+   ==================================================================================================================== */
+#navtog {
+  display: none;
+}
+@media (max-width: 768px) {
+  #navtog {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    order: -1;
+    width: 38px;
+    height: 32px;
+    padding: 0;
+    margin-right: -6px;
+    background: transparent;
+    border: 1px solid var(--b);
+    border-radius: 6px;
+    color: var(--t);
+    cursor: pointer;
+  }
+  #navtog svg {
+    width: 20px;
+    height: 20px;
+  }
+  header.navopen #navtog {
+    border-color: var(--y);
+    color: var(--y);
+  }
+  header nav#nav {
+    display: none;
+  }
+  header.navopen nav#nav {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    order: 3;
+    width: 100%;
+    flex-basis: 100%;
+    overflow: visible;
+    padding: 4px 0 8px;
+  }
+  header.navopen nav#nav button {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 0;
+    border-left: 3px solid transparent;
+  }
+  header.navopen nav#nav button.on {
+    border-left-color: var(--bl);
+  }
+  header.navopen nav#nav button.navdoc {
+    text-align: left;
+  }
+}
+@media (max-width: 768px) {
+  /* sections : les grands tableaux défilent horizontalement à l'intérieur de leur section */
+  #main .panel {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Conception : tableaux des malts, houblons, levures, ingrédients, courses — largeur lisible, défilement */
+  #main .col .panel > table:not(.kv):not(.mtab) {
+    min-width: 640px;
+  }
+}
+@media (max-width: 768px) {
+  /* Bibliothèque (liste) : colonnes lisibles, le tableau défile dans sa section */
+  #main .scr {
+    overflow-x: auto;
+  }
+  #main table.lib {
+    min-width: 1000px;
+  }
+  /* Paramètres › Équipement & process : la grille de 9 colonnes passe en colonnes automatiques */
+  .pg > .panel.full .eq {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  .pg > .panel.full .eq label:has(input[data-e='name']) {
+    grid-column: 1 / -1;
+  }
+  /* bases : bloc de comparaison des radars sans hauteur fixe (plus de grand vide) */
+  .rwrap .rview {
+    height: auto !important;
+  }
+  .rwrap {
+    padding: 10px;
+    gap: 12px;
+  }
+}
+@media (max-width: 900px) {
+  /* en colonne, la base de 620 px du radar devenait une hauteur (grand vide) */
+  .rwrap .rview {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+@media (max-width: 768px) {
+  /* Process : la colonne « Étape » gardait 0 px (noms invisibles) : largeur lisible, défilement dans la section */
+  #procp table.ptab {
+    min-width: 600px;
+  }
+}
+@media (max-width: 768px) {
+  /* titres de section : les boutons passent à la ligne au lieu de sortir à droite */
+  #main .panel > h3 {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+}
+@media (max-width: 768px) {
+  .lblform .eq select,
+  .lblform .eq label {
+    max-width: 100%;
+  }
+  .lblform .eq {
+    flex-wrap: wrap !important;
+  }
+}
+@media (max-width: 768px) {
+  /* fiche de la recette : tableaux qui défilent dans leur cadre */
+  .rvs {
+    overflow-x: auto;
+  }
+  .rvgr {
+    grid-template-columns: 1fr;
+  }
+}

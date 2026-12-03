@@ -606,7 +606,7 @@ function bxCards(L, flt) {
       nm = (R.malts || []).length,
       nh = (R.hops || []).length;
     /* 6.14.7 : clic sur la carte = fiche de la recette (lecture seule) ; crayon ✎ = ouvrir dans la conception ; plus d'œil */
-    return `<div class="bcard${r.imp ? ' imp' : ''}${S.kv.equip.bland ? ' land' : ''}" data-bi="${i}" title="Consulter la recette (lecture seule)"><div class="bact">${r.imp ? '' : `<button data-bedit="${i}" title="Modifier : ouvrir dans la conception">✎</button>`}${bxNeedRel(r) ? bxRelBtn(i) : ''}${bxOutBtns(i)}<button data-bcopy="${i}" title="Copier la recette (pour la modifier)">📄</button><button class="x" data-bdel="${i}" title="Supprimer">✕</button></div>
+    return `<div class="bcard${r.imp ? ' imp' : ''}${bxLand() ? ' land' : ''}" data-bi="${i}" title="Consulter la recette (lecture seule)"><div class="bact">${r.imp ? '' : `<button data-bedit="${i}" title="Modifier : ouvrir dans la conception">✎</button>`}${bxNeedRel(r) ? bxRelBtn(i) : ''}${bxOutBtns(i)}<button data-bcopy="${i}" title="Copier la recette (pour la modifier)">📄</button><button class="x" data-bdel="${i}" title="Supprimer">✕</button></div>
  <div class="bglass">${bxMug(bxColor(c.ebc))}</div><div class="bbody"><h4>${hh(r.name)}</h4><div class="bs">${hh((r.style || '').replace(/^\d+[A-Za-z]?\s+/, '')) || '&nbsp;'}</div><div class="bs">${bxType(R.impd && R.impd.type)}</div>
  <div class="bs bbr"><input class="bxb" data-bbr="${i}" size="${Math.max(8, String(r.brasseur || '-').length + 1)}" value="${esc(r.brasseur || '-')}" readonly tabindex="-1" title="Brasseur">${R.date ? '<span class="okc" title="Brassé le ' + fd(R.date) + '">✔</span>' : ''}</div>
  <div class="bmeta"><span title="${bxTip(R, 'malts')}">🌾 ${nm}</span><span title="${bxTip(R, 'hops')}">🌿 ${nh}</span><span title="Volume">💧 ${nf(r.vol, 1)} L</span></div>
@@ -614,7 +614,7 @@ function bxCards(L, flt) {
   };
   BXC = { L, n: Math.min(L.length, BXN), card };
   const cards = L.slice(0, BXC.n).map(card).join('');
-  return `<div class="bcards${S.kv.equip.bland ? ' land' : ''}">${bar}${flt || ''}<div class="bgrid">${cards || '<div style="padding:18px;color:var(--m)">' + (Object.values(FLT.biblio || {}).some(v => v !== '') ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée.') + '</div>'}</div>${L.length > BXC.n ? '<div id="bsent" class="bsent"></div>' : ''}</div>`;
+  return `<div class="bcards${bxLand() ? ' land' : ''}">${bar}${flt || ''}<div class="bgrid">${cards || '<div style="padding:18px;color:var(--m)">' + (Object.values(FLT.biblio || {}).some(v => v !== '') ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée.') + '</div>'}</div>${L.length > BXC.n ? '<div id="bsent" class="bsent"></div>' : ''}</div>`;
 }
 /* vue cartes : les cartes sont ajoutées par lots de BXN au fil du défilement vers le bas */
 const BXN = 30;

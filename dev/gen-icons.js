@@ -26,6 +26,7 @@ const NAMES = {
   notepen: 'notebook-pen' /* 6.14.0 : étiquettes, texte modifiable */,
   portrait: 'rectangle-vertical' /* 6.14.9 : bibliothèque, cartes en portrait */,
   paysage: 'rectangle-horizontal' /* 6.14.9 : bibliothèque, cartes en paysage */,
+  menu: 'menu' /* 6.14.20 : menu replié (petits écrans) */,
   fexport: 'file-output' /* 6.12.0 : bibliothèque, export beer.xml */,
   thermometer: 'thermometer',
   login: 'log-in',
