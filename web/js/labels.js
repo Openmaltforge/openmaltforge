@@ -254,7 +254,7 @@ const LFONTS = [
     w: 800
   }
 ];
-/* polices importées par l'utilisateur (stockées dans la base : S.kv.equip.fonts = [{n,d}]) */
+/* polices importées par l'utilisateur (stockées dans la base ; S.kv.equip.fonts = [{n, h, b}], d tant que pas enregistrée) */
 function lblUserFonts() {
   const a = (typeof S !== 'undefined' && S.kv && S.kv.equip && S.kv.equip.fonts) || [];
   return a.map((u, i) => ({
@@ -272,7 +272,7 @@ function lblUserFonts() {
    et toute famille citée par un modèle d'étiquette qui correspond au nom du fichier (Bebas Neue, Creepster, Stardos Stencil, Playfair Display…) */
 const lblNrmF = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 function lblFontFams(n) {
-  const al = (typeof FONTS_SEED !== 'undefined' && (FONTS_SEED.find(x => x.n === n) || {}).f) || '',
+  const al = (typeof FONTS_LIST !== 'undefined' && (FONTS_LIST.find(x => x.n === n) || {}).f) || '',
     k = lblNrmF(n),
     out = ['LU ' + n, al, /^Inter(?![A-Za-z])/.test(n) ? 'Inter' : '', /^Roboto[ _-]?Mono/i.test(n) ? 'Roboto Mono' : ''];
   LFONTS.forEach(f =>
@@ -284,8 +284,13 @@ function lblFontFams(n) {
   );
   return [...new Set(out.filter(Boolean))];
 }
+/* 6.14.30 : source d'une police de la base. L'état ne transporte que la liste des polices (n, h = empreinte, b) :
+   le fichier est lu par /api/police (gardé en cache par le navigateur) ; une police importée et pas encore
+   enregistrée garde son contenu (d) en mémoire jusqu'à la sauvegarde. */
+const fontSrc = u => (u && u.d) || (u && u.n ? '/api/police?n=' + encodeURIComponent(u.n) + (u.h ? '&v=' + encodeURIComponent(u.h) : '') : '');
 function lblRegFont(fam, d, own, via) {
-  const key = fam + '|' + d.length;
+  if (!d) return;
+  const key = fam + '|' + (/^data:/.test(d) ? d.length : d);
   if (lblRegFonts.faces[key]) return;
   try {
     const ff = new FontFace(
@@ -307,11 +312,11 @@ function lblRegFont(fam, d, own, via) {
     ff._bcn = own;
     ff._bcv = via || '';
     lblRegFonts.faces[key] = ff;
-    ff.load()
-      .then(x => {
-        if (lblRegFonts.faces[key] !== ff) return;
-        document.fonts.add(x);
-        if (document.getElementById('lpage')) lblRefresh();
+    /* 6.14.30 : ajoutée sans être chargée : le navigateur ne lit le fichier que si la police sert à l'écran */
+    document.fonts.add(ff);
+    ff.loaded
+      .then(() => {
+        if (lblRegFonts.faces[key] === ff && document.getElementById('lpage')) lblRefresh();
       })
       .catch(() => {});
   } catch (e) {}
@@ -321,7 +326,7 @@ function lblRegFonts() {
   const E = S.kv.equip,
     fonts = E.fonts || [];
   fonts.forEach(u =>
-    lblFontFams(u.n).forEach(fam => lblRegFont(fam, u.d, u.n, ''))
+    lblFontFams(u.n).forEach(fam => lblRegFont(fam, fontSrc(u), u.n, ''))
   );
   /* polices remplacées lors d'une suppression : la police de remplacement prend le relais sous les anciennes familles */
   Object.entries(E.fontmap || {}).forEach(([dn, tn]) => {
@@ -331,7 +336,7 @@ function lblRegFonts() {
       tn = E.fontmap[tn];
       t = fonts.find(x => x.n === tn);
     }
-    if (t && !fonts.some(x => x.n === dn)) lblFontFams(dn).forEach(fam => lblRegFont(fam, t.d, t.n, dn));
+    if (t && !fonts.some(x => x.n === dn)) lblFontFams(dn).forEach(fam => lblRegFont(fam, fontSrc(t), t.n, dn));
   });
 }
 lblRegFonts.faces = {};
@@ -2072,7 +2077,7 @@ document.addEventListener('keydown', e => {
 /* polices de l'interface (liste v2 de fonts_seed.js) : modifiables par remplacement du fichier, jamais supprimables */
 /* polices de l'interface (non supprimables) : les 9 du lot v2 + les polices Google Fonts utilisées par le CSS et les modèles d'étiquette */
 const UIFONT_RE = /^(Inter(?![A-Za-z])|Roboto[ _-]?Mono|Playfair[ _-]?Display|Courier[ _-]?Prime|Bowlby[ _-]?One|Caprasimo|Rock[ _-]?Salt)/i;
-const fontLocked = n => (typeof FONTS_SEED !== 'undefined' && FONTS_SEED.some(f => f.v >= 2 && f.n === n)) || UIFONT_RE.test(String(n || ''));
+const fontLocked = n => (typeof FONTS_LIST !== 'undefined' && FONTS_LIST.some(f => f.v >= 2 && f.n === n)) || UIFONT_RE.test(String(n || ''));
 let FSORT = 0; /* tri de la colonne « Nom » : 0 = ordre de la base, 1 = croissant, -1 = décroissant */
 const fontsHead = () => `Nom${FSORT ? `<span class="sar ${FSORT === 1 ? 'up' : 'dn'}" title="${FSORT === 1 ? 'Tri croissant' : 'Tri décroissant'}"></span>` : ''}`;
 const fontsRows = () => {
@@ -2256,14 +2261,27 @@ document.addEventListener('click', ftipHide, true);
 window.addEventListener('scroll', () => { const t = document.getElementById('ftip'); if (t) t.remove(); }, true);
 
 /* polices de départ (js/fonts_seed.js) : copiées dans la table « polices » de la base au premier lancement */
-function fontsSeed() {
+/* 6.14.31 : contenu des polices de départ (fonts_seed.js, 7,5 Mo) chargé seulement s'il en manque une dans la base */
+function fontsSeedLoad() {
+  if (typeof FONTS_SEED !== 'undefined') return Promise.resolve(true);
+  return new Promise(res => {
+    const sc = document.createElement('script');
+    sc.src = 'js/fonts_seed.js?v=' + (typeof VER !== 'undefined' ? VER : '');
+    sc.onload = () => res(typeof FONTS_SEED !== 'undefined');
+    sc.onerror = () => res(false);
+    document.head.appendChild(sc);
+  });
+}
+async function fontsSeed() {
   const E = S.kv.equip;
-  if ((E.fontsdir1 && E.fontsdir2 && E.fontsdir3 && E.fontsdir4 && E.fontsdir5 && E.noscratchy) || typeof FONTS_SEED === 'undefined') return;
+  if (E.fontsdir1 && E.fontsdir2 && E.fontsdir3 && E.fontsdir4 && E.fontsdir5 && E.noscratchy) return;
   E.fonts = E.fonts || [];
+  const done = f => (f.v === 5 ? E.fontsdir5 : f.v === 4 ? E.fontsdir4 : f.v === 3 ? E.fontsdir3 : f.v === 2 ? E.fontsdir2 : E.fontsdir1) || E.fonts.some(x => x.n === f.n);
+  if (FONTS_LIST.some(f => !done(f)) && !(await fontsSeedLoad())) return;
   let n = 0;
   /* v1 : polices de départ (une seule fois) ; v2 : polices de l'interface, ajoutées une fois aux bases existantes */
-  FONTS_SEED.forEach(f => {
-    if ((f.v === 5 ? E.fontsdir5 : f.v === 4 ? E.fontsdir4 : f.v === 3 ? E.fontsdir3 : f.v === 2 ? E.fontsdir2 : E.fontsdir1) || E.fonts.some(x => x.n === f.n)) return;
+  (typeof FONTS_SEED !== 'undefined' ? FONTS_SEED : []).forEach(f => {
+    if (done(f)) return;
     E.fonts.push({ n: f.n, d: f.d, b: 1 });
     n++;
   });

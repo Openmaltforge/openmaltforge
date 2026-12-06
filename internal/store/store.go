@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -54,10 +55,26 @@ type Store struct {
 	mu   sync.Mutex
 	d    *sql.DB
 	hash map[string][]string // section → empreinte de chaque ligne écrite
+	src  db.Querier          // autre base d'où reprendre le contenu des polices (SaveFrom), sinon nil
 }
 
 // New prépare l'accès à la base d.
 func New(d *sql.DB) *Store { return &Store{d: d, hash: map[string][]string{}} }
+
+// SaveFrom écrit l'état dans la base d (tout est réécrit) ; le contenu des polices citées sans données
+// (l'état ne transporte que leur liste) est repris de la base src.
+func SaveFrom(d *sql.DB, state []byte, src db.Querier) error {
+	s := New(d)
+	s.src = src
+	return s.Save(state)
+}
+
+// FontData renvoie le contenu (URL data:…) de la police nom ; sql.ErrNoRows si elle n'existe pas.
+func FontData(d db.Querier, nom string) (string, error) {
+	var v sql.NullString
+	err := d.QueryRow(`SELECT donnees FROM "polices" WHERE nom = ?`, nom).Scan(&v)
+	return v.String, err
+}
 
 // IsEmpty indique si la base ne contient aucune donnée.
 func IsEmpty(d db.Querier) (bool, error) {
@@ -267,9 +284,10 @@ func loadEquip(d db.Querier, b *bytes.Buffer) error {
 	} else if err != sql.ErrNoRows {
 		return err
 	}
+	// 6.14.30 : polices sans leur contenu (lu à part par /api/police) ; h = empreinte du contenu (cache du navigateur)
 	type font struct {
 		N string `json:"n"`
-		D string `json:"d"`
+		H string `json:"h"`
 		B int    `json:"b,omitempty"`
 	}
 	var fonts []font
@@ -284,7 +302,7 @@ func loadEquip(d db.Querier, b *bytes.Buffer) error {
 			r.Close()
 			return err
 		}
-		f := font{N: n.String, D: dd.String}
+		f := font{N: n.String, H: fontHash(dd.String)}
 		if bi.Int64 != 0 {
 			f.B = 1
 		}
@@ -334,6 +352,12 @@ var (
 	reImg  = regexp.MustCompile(`^data:image/([\w+]+)`)
 	reFont = regexp.MustCompile(`^data:font/(\w+)`)
 )
+
+// fontHash : empreinte courte (hexadécimal) du contenu d'une police, pour l'adresse /api/police.
+func fontHash(d string) string {
+	h := sha256.Sum256([]byte(d))
+	return hex.EncodeToString(h[:6])
+}
 
 func sum(b []byte) string {
 	h := sha256.Sum256(b)
@@ -511,7 +535,7 @@ func (s *Store) Save(state []byte) error {
 		}
 	}
 	if !s.same("fonts", secs["fonts"]) {
-		if err := saveFonts(tx, fonts); err != nil {
+		if err := saveFonts(tx, fonts, s.src); err != nil {
 			return err
 		}
 	}
@@ -608,7 +632,37 @@ func saveLogo(tx *sql.Tx, logo []json.RawMessage, logon json.RawMessage) error {
 	return err
 }
 
-func saveFonts(tx *sql.Tx, fonts []json.RawMessage) error {
+// saveFonts réécrit la table polices dans l'ordre de la liste reçue. Depuis la 6.14.30, l'état ne transporte que
+// la liste des polices : une police sans données (d) garde le contenu déjà en base (ou celui de src) ; seule une
+// police nouvelle ou remplacée arrive avec son contenu. Une police sans contenu connu est ignorée.
+func saveFonts(tx *sql.Tx, fonts []json.RawMessage, src db.Querier) error {
+	type cur struct{ f, d string }
+	old := map[string]cur{}
+	load := func(q db.Querier) error {
+		r, err := q.Query(`SELECT nom,format,donnees FROM "polices"`)
+		if err != nil {
+			return err
+		}
+		defer r.Close()
+		for r.Next() {
+			var n, f, d sql.NullString
+			if err := r.Scan(&n, &f, &d); err != nil {
+				return err
+			}
+			if _, ok := old[n.String]; !ok && d.String != "" {
+				old[n.String] = cur{f.String, d.String}
+			}
+		}
+		return r.Err()
+	}
+	if err := load(tx); err != nil {
+		return err
+	}
+	if src != nil {
+		if err := load(src); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.Exec(`DELETE FROM "polices"`); err != nil {
 		return err
 	}
@@ -631,14 +685,20 @@ func saveFonts(tx *sql.Tx, fonts []json.RawMessage) error {
 		if json.Unmarshal(raw, &u) != nil {
 			continue
 		}
-		ds, ok := u.D.(string)
 		n := nameOf(u.N)
-		if !ok || n == "" {
+		if n == "" {
 			continue
 		}
+		ds, ok := u.D.(string)
 		f := "ttf"
-		if m := reFont.FindStringSubmatch(ds); m != nil {
-			f = m[1]
+		if ok && ds != "" {
+			if m := reFont.FindStringSubmatch(ds); m != nil {
+				f = m[1]
+			}
+		} else if c, found := old[n]; found {
+			ds, f = c.d, c.f
+		} else {
+			continue
 		}
 		b := 0
 		if nameOf(u.B) != "" {

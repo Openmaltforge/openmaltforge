@@ -86,10 +86,14 @@ func TestAllerRetour(t *testing.T) {
 	if e["logo"] != "data:image/png;base64,AAAA" || e["logon"] != "Mon logo" {
 		t.Errorf("logo : %v %v", e["logo"], e["logon"])
 	}
+	// 6.14.30 : liste des polices sans leur contenu (h = empreinte), contenu gardé dans la table polices
 	eq("fonts", e["fonts"], []any{
-		map[string]any{"n": "Inter", "d": "data:font/ttf;base64,BBBB", "b": 1},
-		map[string]any{"n": "Perso", "d": "data:font/woff2;base64,CCCC"},
+		map[string]any{"n": "Inter", "h": fontHash("data:font/ttf;base64,BBBB"), "b": 1},
+		map[string]any{"n": "Perso", "h": fontHash("data:font/woff2;base64,CCCC")},
 	})
+	if v, err := FontData(d, "Perso"); err != nil || v != "data:font/woff2;base64,CCCC" {
+		t.Errorf("contenu de police : %q %v", v, err)
+	}
 	// polices et logo dans leurs tables, pas dans parametres ; ordre des clés conservé
 	var n int
 	d.QueryRow(`select count(*) from parametres where cle in ('fonts','logo','logon')`).Scan(&n)
@@ -260,5 +264,46 @@ func TestEcritureDifferentielle(t *testing.T) {
 	d.QueryRow(`select format from polices limit 1`).Scan(&f)
 	if m1 != "TÉMOIN" || m2 != "Nouveau" || f != "témoin" {
 		t.Errorf("écriture différentielle : ligne 1 %q (non réécrite attendue), ligne 2 %q, polices %q", m1, m2, f)
+	}
+}
+
+// 6.14.30 : l'état renvoyé par l'interface ne cite les polices que par leur nom ; leur contenu reste en base,
+// une police nouvelle arrive avec ses données, une police absente de la liste est supprimée.
+func TestPolicesSansContenu(t *testing.T) {
+	d := newDB(t)
+	if err := Save(d, []byte(sample)); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Load(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "base64,BBBB") {
+		t.Fatal("contenu de police dans l'état")
+	}
+	st := strings.Replace(string(b), `{"n":"Inter"`, `{"n":"Nouvelle","d":"data:font/otf;base64,DDDD"},{"n":"Inter"`, 1)
+	st = strings.Replace(st, `,{"h":"`+fontHash("data:font/woff2;base64,CCCC")+`","n":"Perso"}`, "", 1)
+	st = strings.Replace(st, `,{"n":"Perso","h":"`+fontHash("data:font/woff2;base64,CCCC")+`"}`, "", 1)
+	if err := New(d).Save([]byte(st)); err != nil {
+		t.Fatal(err)
+	}
+	for n, want := range map[string]string{"Inter": "data:font/ttf;base64,BBBB", "Nouvelle": "data:font/otf;base64,DDDD", "Perso": ""} {
+		v, _ := FontData(d, n)
+		if v != want {
+			t.Errorf("police %s : %q, attendu %q", n, v, want)
+		}
+	}
+	var nb int
+	d.QueryRow(`select count(*) from polices`).Scan(&nb)
+	if nb != 2 {
+		t.Errorf("%d polices, attendu 2", nb)
+	}
+	// nouvelle base (export, création) : contenu repris de la base source
+	d2 := newDB(t)
+	if err := SaveFrom(d2, b, d); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := FontData(d2, "Inter"); v != "data:font/ttf;base64,BBBB" {
+		t.Errorf("police reprise de la base source : %q", v)
 	}
 }

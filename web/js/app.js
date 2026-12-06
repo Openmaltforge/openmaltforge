@@ -593,6 +593,9 @@ async function persist() {
     badge();
     return PST;
   }
+  /* 6.14.30 : polices envoyées avec leur contenu (nouvelles ou remplacées) : une fois enregistrées, il est retiré de
+     l'état (la base le garde ; /api/police le relit) — les sauvegardes suivantes n'envoient plus que la liste */
+  const fnew = (S.kv.equip.fonts || []).filter(u => u && u.d);
   try {
     dbHdr(
       await api('api/etat', {
@@ -602,6 +605,10 @@ async function persist() {
       })
     );
     PST = 'ok';
+    fnew.forEach(u => {
+      delete u.d;
+      u.h = 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    });
   } catch (e) {
     PST = e instanceof TypeError ? 'noserv' : 'need';
     WHY = e.message;
@@ -694,7 +701,7 @@ async function useState() {
     /* migration d'une ancienne base : écrite tout de suite (sauf sauvegarde automatique désactivée), sans attendre le délai */
     await saveNow();
   }
-  fontsSeed();
+  fontsSeed().catch(() => 0) /* 6.14.31 : en arrière-plan (fonts_seed.js chargé au besoin) : l'écran s'affiche sans l'attendre */;
 }
 /* Paramètres › Base de données : fichier réellement ouvert par le navigateur et tables qu'il contient (relues sur le disque) */
 /* Paramètres › Contactez-moi : adresse de contact du développeur (lien mailto + copie dans le presse-papiers) */
@@ -2159,7 +2166,7 @@ function conception0() {
 <label>Volume à embouteiller (L)<input type="number" min="1" step="1" data-e="vol" value="${S.kv.equip.vol}"></label>
 <label>Ratio d’empâtage (L/kg)<span class="rin2"><input type="number" min="0" step="0.1" data-e="ratio" id="ratioro" value="${S.kv.equip.ratio}"><span class="al" id="ratio-al" style="display:none">⚠</span></span></label>
 <label>Date de brassage<input type="date" data-r="date" value="${R.date || ''}"></label><label>Date d’embouteillage<input type="date" data-r="embou" min="${R.date || ''}" value="${R.embou || ''}"></label>
-<div class="tgt"><label>DI cible<input type="number" step="0.001" data-r="ogT" value="${R.ogT ?? ''}"></label><label>IBU cible<input type="number" step="1" data-r="ibuT" value="${R.ibuT ?? ''}"></label><button class="go" id="calc">Calculer</button></div><span class="rt"><button id="newrec">＋ Nouvelle recette</button></span></div>
+<div class="tgt"><label>DI cible<input type="number" step="0.001" data-r="ogT" value="${R.ogT ?? ''}"></label><label>IBU cible<input type="number" step="1" data-r="ibuT" value="${R.ibuT ?? ''}"></label><button class="go" id="calc" title="Calculer : ajuste les malts à la DI cible et les houblons à l’IBU cible" aria-label="Calculer">${ic('calc')}</button></div><span class="rt"><button id="newrec">＋ Nouvelle recette</button></span></div>
 <div class="radars" id="radars"></div>
 <div class="grid"><div class="col">${tbl('malts', '🌾 Malts')}${tbl('hops', '🌿 Houblons')}${tbl('yeasts', '🧫 Levures')}${mineralPanel()}${tblMix()}<div id="courses">${coursesBox()}</div>${orgPanel()}</div>
 <div class="col"><div class="panel"><h3>Bilan de la recette</h3><div id="bilan"></div></div>${mashPanel()}<div class="panel"><h3>Quantités d’eau</h3><table id="wtab" class="kv"><tr><td>Eau d’empâtage <span class="al" id="w-al" style="display:none">⚠</span></td><td class="pc" id="w-v0"></td></tr>
@@ -2495,7 +2502,7 @@ function bilanRows(R, c) {
   return [
       ['Densité initiale (DI)', c.og, st.og_min, st.og_max, 3, 'og'],
       ['IBU (Tinseth)', c.ibu, st.ibu_min, st.ibu_max, 1, 'ibu'] /* 6.7.1 : sous la DI (les deux curseurs déplaçables) */,
-      ['Densité finale obtenue', c.fg, st.fg_min, st.fg_max, 3],
+      ['Densité Finale (DF)', c.fg, st.fg_min, st.fg_max, 3],
       /* 6.14.6 : plus d'atténuation, de floculation ni de couleur (EBC) : la couleur est dans « Couleur de la bière » */
       ['Alcool (% vol.)', c.abv, st.abv_min, st.abv_max, 1],
       ['IBU / DI', rt.ibudi, ra, rb, 2],
@@ -3972,11 +3979,7 @@ const SCR = {
   params: ['Paramètres', params],
   doc: ['Documentation', docScreen]
 };
-/* don : bouton Ko-fi (image ko-fi.com copiée dans lib/kofi6.png : affichage hors ligne), dans l'en-tête et dans la fenêtre
-   « Offrir un café » ; un clic ouvre la page Ko-fi dans le navigateur habituel (le serveur n'ouvre que config.DonURL) */
-const KOFI_URL = 'https://ko-fi.com/G7U82APSVO';
-const KOFI_BTN = id =>
-  `<a${id ? ` id="${id}"` : ''} class="kofi" href="${KOFI_URL}" target="_blank" data-donopen="1" title="Offrir un café au développeur (Ko-fi)"><img height="36" style="border:0px;height:36px;" src="lib/kofi6.png" border="0" alt="Buy Me a Coffee at ko-fi.com" /></a>`;
+/* don : bouton Ko-fi de l'en-tête (image ko-fi.com copiée dans lib/kofi6.png : affichage hors ligne) ; un clic ouvre la page Ko-fi dans le navigateur habituel (le serveur n'ouvre que config.DonURL) */
 async function donOpen() {
   try {
     await api('api/don', { method: 'POST', headers: { 'X-OpenMaltForge': '1' } });
@@ -3984,31 +3987,6 @@ async function donOpen() {
   } catch (err) {
     notify('don', /pas encore renseignée/.test(err.message) ? 'La page de don n’est pas encore disponible.' : '⚠ ' + err.message, 'err');
   }
-}
-/* fenêtre « Offrir un café » : seulement au lancement ; le bouton Ko-fi ouvre la page de don et ferme la fenêtre */
-async function donDialog() {
-  if (document.querySelector('.bcdlg.dondlg')) return;
-  let info = {};
-  try {
-    info = await (await api('api/info')).json();
-  } catch (_) {}
-  const on = !!info.don,
-    p = t => `<p>${esc(tx(t))}</p>`;
-  await bcAsk('OpenMaltForge est gratuit et libre (licence GNU GPL v3), sans publicité ni abonnement.', {
-    title: 'Offrir un café',
-    ico: ic('coffee'),
-    cls: 'dondlg',
-    body:
-      p('Il est développé sur le temps libre d’un brasseur, pour les brasseurs.') +
-      p('Un café offert aide à financer le temps de développement, les nouvelles fonctions et les traductions.') +
-      (on
-        ? p('Le paiement se fait sur Ko-fi, dans votre navigateur ; aucune donnée de l’application n’est transmise.') +
-          `<p class="donbtn">${KOFI_BTN()}</p>`
-        : `<p class="donoff">${esc(tx('La page de don n’est pas encore disponible : revenez dans une prochaine version.'))}</p>`) +
-      `<p class="donmerci">${esc(tx('Merci pour votre soutien !'))} ${ic('heart')}</p>`,
-    alert: 1,
-    ok: on ? 'Plus tard' : 'Fermer'
-  });
 }
 document.addEventListener('click', e => {
   const l = e.target.closest && e.target.closest('[data-donopen]');
@@ -4026,7 +4004,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.14.24',
+const VER = '6.14.34',
   MASH = [
     'Palier Saccharification',
     'Palier I',
@@ -4486,7 +4464,13 @@ function htmlRegenYears(ys, except) {
 }
 function upsertRecipe() {
   const R = S.kv.recipe;
-  if (!(R.name || (R.malts || []).length || (R.hops || []).length)) return null;
+  /* 6.14.27 : recette restée vide (ni malt, ni houblon, ni levure, ni ingrédient, nom par défaut ou absent) : pas enregistrée */
+  const nm = String(R.name || '').trim();
+  if (
+    !['malts', 'hops', 'yeasts', 'ings'].some(k => (R[k] || []).length) &&
+    (!nm || nm === 'Nouvelle recette' || (typeof tx === 'function' && nm === tx('Nouvelle recette')))
+  )
+    return null;
   R.id = R.id || 'r' + Date.now().toString(36);
   const rec = {
       id: R.id,
@@ -4553,7 +4537,14 @@ function saveAll() {
   return persist().then(saveNote);
 }
 /* sauvegarde automatique : écrit la base puis affiche la notification comme après un clic sur « Sauvegarder » (une erreur n'est annoncée que si la base était jusque-là synchronisée) */
+/* 6.14.25 : recette en cours déjà présente dans la bibliothèque (copie d'une recette importée…) → sa fiche suit les modifications
+   (sauvegarde automatique, ouverture de la bibliothèque), sans attendre un clic sur « Sauvegarder » */
+function biblioSync() {
+  const R = S.kv && S.kv.recipe;
+  if (R && R.id && !R.imp && (S.biblio || []).some(x => x.id === R.id)) upsertRecipe();
+}
 async function autoPersist() {
+  biblioSync();
   const prev = PST,
     r = await persist(),
     cur = ($('#hmsg') || {}).textContent || '';
@@ -5013,8 +5004,32 @@ function show(s) {
   applyTheme();
   const pg = document.getElementById('pgstyle');
   if (pg && s !== 'labels' && s !== 'sheet') pg.remove();
+  if (s === 'biblio') biblioSync();
   SCR[s][1]();
   if (READY) ratioWarn();
+}
+/* ＋ Nouvelle recette (6.14.26 : aussi après la suppression de la recette en cours dans la Bibliothèque) */
+function newRecipe() {
+  const D = defaults().recipe;
+  delete D.id;
+  D.date = '' /* 6.7.0 : date de brassage à saisir (sa saisie déduit le stock) */;
+  D.ogT = S.kv.equip.ogT || D.ogT;
+  D.ibuT = S.kv.equip.ibuT || D.ibuT;
+  S.kv.equip.ratio = +S.kv.equip.ratioD || 3 /* ratio d’empâtage par défaut (Paramètres) */;
+  S.kv.recipe = D;
+  S.kv.equip.courses = [] /* nouvelle recette : liste de courses réinitialisée */;
+  if (S.kv.equip.autoFill) newRandom(D);
+  else {
+    D.malts = [];
+    D.hops = [];
+    D.yeasts = [];
+    D.ings = [];
+  }
+  ensureMash();
+  if (CURSCR === 'conception') conception();
+  /* puis ajustement aux cibles (DI, IBU), comme le bouton Calculer */
+  if (D.malts.length && D.hops.length) adjust();
+  else save();
 }
 document.addEventListener('click', async e => {
   const d = e.target.dataset,
@@ -5022,28 +5037,8 @@ document.addEventListener('click', async e => {
   if (d.s) show(d.s);
   else if (e.target.id === 'calc') adjust();
   else if (e.target.id === 'dbsave' || e.target.id === 'dbst' || (e.target.closest && e.target.closest('.hw'))) saveAll();
-  else if (e.target.id === 'newrec') {
-    const D = defaults().recipe;
-    delete D.id;
-    D.date = '' /* 6.7.0 : date de brassage à saisir (sa saisie déduit le stock) */;
-    D.ogT = S.kv.equip.ogT || D.ogT;
-    D.ibuT = S.kv.equip.ibuT || D.ibuT;
-    S.kv.equip.ratio = +S.kv.equip.ratioD || 3 /* ratio d’empâtage par défaut (Paramètres) */;
-    S.kv.recipe = D;
-    S.kv.equip.courses = [] /* nouvelle recette : liste de courses réinitialisée */;
-    if (S.kv.equip.autoFill) newRandom(D);
-    else {
-      D.malts = [];
-      D.hops = [];
-      D.yeasts = [];
-      D.ings = [];
-    }
-    ensureMash();
-    conception();
-    /* puis ajustement aux cibles (DI, IBU), comme le bouton Calculer */
-    if (D.malts.length && D.hops.length) adjust();
-    else save();
-  } else if (d.bview !== undefined) {
+  else if (e.target.id === 'newrec') newRecipe();
+  else if (d.bview !== undefined) {
     rvOpen(+d.bview);
   } else if (d.bedit !== undefined) {
     bxOpen(S.biblio[+d.bedit]);
@@ -5063,7 +5058,10 @@ document.addEventListener('click', async e => {
     ) {
       S.biblio.splice(+d.bdel, 1);
       S.html = S.html.filter(x => x.id !== b.id);
-      save();
+      /* 6.14.26 : recette en cours supprimée → nouvelle recette (sinon « Sauvegarder » la remettait dans la Bibliothèque) ;
+         suppression écrite tout de suite dans la base (sauf sauvegarde automatique désactivée) */
+      if (R && R.id === b.id) newRecipe();
+      saveNow();
       biblio();
     }
   } else if (d.al) {
@@ -5608,8 +5606,6 @@ load()
     recalcMalts();
     if (styleFix()) save();
     show('conception') /* au lancement : toujours l'écran de conception */;
-    /* au lancement : fenêtre « Offrir un café » (pas dans les navigateurs pilotés : tests, captures) */
-    if (!navigator.webdriver) setTimeout(donDialog, 700);
   });
 
 window.addEventListener &&

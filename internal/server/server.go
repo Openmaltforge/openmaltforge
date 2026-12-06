@@ -13,6 +13,7 @@ package server
 
 import (
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -174,6 +176,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/pdf", s.pdf)
 	mux.HandleFunc("/api/pdfsrc/", s.pdfPage)
 	mux.HandleFunc("/api/don", s.don)
+	mux.HandleFunc("/api/police", s.police)
 	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
 		s.TouchPing()
 		w.WriteHeader(http.StatusNoContent)
@@ -344,7 +347,7 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 		}
 		var b []byte
 		if b, err = io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody)); err == nil {
-			err = exportState(p, b)
+			err = exportState(p, b, s.db)
 		}
 	default:
 		http.Error(w, "méthode non autorisée", http.StatusMethodNotAllowed)
@@ -360,8 +363,9 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, p)
 }
 
-// exportState écrit un état JSON dans une nouvelle base SQLite (structure à jour).
-func exportState(path string, state []byte) error {
+// exportState écrit un état JSON dans une nouvelle base SQLite (structure à jour) ; le contenu des polices,
+// absent de l'état depuis la 6.14.30, est repris de la base src.
+func exportState(path string, state []byte, src *sql.DB) error {
 	d, err := db.Open(path)
 	if err != nil {
 		return err
@@ -370,7 +374,46 @@ func exportState(path string, state []byte) error {
 	if _, err := db.Migrate(d, ""); err != nil {
 		return err
 	}
-	return store.Save(d, state)
+	if src == nil {
+		return store.Save(d, state)
+	}
+	return store.SaveFrom(d, state, src)
+}
+
+// police (6.14.30) : GET /api/police?n=<nom>[&v=<empreinte>] renvoie le fichier d'une police de la base. L'état
+// ne transporte que la liste des polices ; avec v (empreinte du contenu), la réponse est gardée en cache.
+func (s *Server) police(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "méthode non autorisée", http.StatusMethodNotAllowed)
+		return
+	}
+	s.mu.Lock()
+	d, err := store.FontData(s.db, r.URL.Query().Get("n"))
+	s.mu.Unlock()
+	if err == sql.ErrNoRows {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "lecture de la base : "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	typ, b64, ok := strings.Cut(strings.TrimPrefix(d, "data:"), ";base64,")
+	raw, err2 := base64.StdEncoding.DecodeString(b64)
+	if !ok || err2 != nil {
+		http.Error(w, "police illisible", http.StatusInternalServerError)
+		return
+	}
+	if !strings.HasPrefix(typ, "font/") && !strings.HasPrefix(typ, "application/") {
+		typ = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", typ)
+	if r.URL.Query().Get("v") != "" {
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	w.Write(raw)
 }
 
 func (s *Server) importDb(w http.ResponseWriter, r *http.Request) {

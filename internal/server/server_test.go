@@ -317,3 +317,45 @@ func TestDon(t *testing.T) {
 		t.Errorf("adresse ouverte : %v", opened)
 	}
 }
+
+// 6.14.30 : les polices ne voyagent plus dans l'état ; /api/police renvoie le fichier, l'export de l'état
+// affiché reprend leur contenu dans la base ouverte.
+func TestPolices(t *testing.T) {
+	_, ts := newServer(t, t.TempDir())
+	st := `{"kv":{"equip":{"fonts":[{"n":"Perso Bold","d":"data:font/woff2;base64,AAECAw=="}]},"recipe":{}}}`
+	if r, b := do(t, "PUT", ts.URL+"/api/etat", []byte(st), w1); r.StatusCode != 204 {
+		t.Fatalf("écriture : %d %s", r.StatusCode, b)
+	}
+	_, b := do(t, "GET", ts.URL+"/api/etat", nil, nil)
+	if strings.Contains(string(b), "base64") || !strings.Contains(string(b), `"n":"Perso Bold"`) {
+		t.Fatalf("état : %s", b)
+	}
+	r, f := do(t, "GET", ts.URL+"/api/police?n=Perso%20Bold&v=x", nil, nil)
+	if r.StatusCode != 200 || string(f) != "\x00\x01\x02\x03" || r.Header.Get("Content-Type") != "font/woff2" ||
+		!strings.Contains(r.Header.Get("Cache-Control"), "immutable") {
+		t.Errorf("police : %d %q %q %q", r.StatusCode, f, r.Header.Get("Content-Type"), r.Header.Get("Cache-Control"))
+	}
+	if r, _ := do(t, "GET", ts.URL+"/api/police?n=Absente", nil, nil); r.StatusCode != 404 {
+		t.Errorf("police absente : %d", r.StatusCode)
+	}
+	// état renvoyé tel que relu (sans contenu) : la police reste en base
+	if r, _ := do(t, "PUT", ts.URL+"/api/etat", b, w1); r.StatusCode != 204 {
+		t.Fatal("réécriture")
+	}
+	if r, _ := do(t, "GET", ts.URL+"/api/police?n=Perso%20Bold", nil, nil); r.StatusCode != 200 {
+		t.Errorf("police perdue après réécriture : %d", r.StatusCode)
+	}
+	r, x := do(t, "POST", ts.URL+"/api/export", b, w1)
+	if r.StatusCode != 200 {
+		t.Fatalf("export : %d", r.StatusCode)
+	}
+	p := filepath.Join(t.TempDir(), "x.sqlite")
+	os.WriteFile(p, x, 0o644)
+	d, _ := db.Open(p)
+	var v string
+	d.QueryRow(`select donnees from polices where nom='Perso Bold'`).Scan(&v)
+	d.Close()
+	if v != "data:font/woff2;base64,AAECAw==" {
+		t.Errorf("police dans l'export : %q", v)
+	}
+}

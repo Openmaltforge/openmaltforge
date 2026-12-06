@@ -1121,9 +1121,10 @@ function bxPdfFonts() {
     out = [];
   (E.fonts || []).forEach(u =>
     lblFontFams(u.n).forEach(fam => {
-      if (!BX_PDF_FAMS.includes(fam) || seen.has(fam) || !u.d) return;
+      const src = fontSrc(u) /* 6.14.30 : fichier lu par /api/police (adresse absolue : page servie par /api/pdfsrc/…) */;
+      if (!BX_PDF_FAMS.includes(fam) || seen.has(fam) || !src) return;
       seen.add(fam);
-      out.push(`@font-face{font-family:'${fam}';src:url(${u.d});font-weight:100 900;font-style:normal}`);
+      out.push(`@font-face{font-family:'${fam}';src:url(${src});font-weight:100 900;font-style:normal}`);
     })
   );
   return out.join('\n');

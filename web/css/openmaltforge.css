@@ -5516,42 +5516,6 @@ main {
   width: 100%;
 }
 
-/* 6.0.0 — fenêtre « Offrir un café » */
-.dondlg .bcbox {
-  width: min(480px, 92vw);
-}
-.dondlg .bcico .ic,
-.dondlg .bcico svg {
-  width: 20px;
-  height: 20px;
-  color: var(--y);
-}
-.dondlg .bcbd p {
-  margin: 6px 0;
-  line-height: 1.45;
-}
-.dondlg .donoff {
-  color: var(--m);
-  font-style: italic;
-}
-.dondlg .donmerci {
-  font-weight: 600;
-  color: var(--y);
-}
-.dondlg .donmerci .ic,
-.dondlg .donmerci svg {
-  width: 14px;
-  height: 14px;
-  vertical-align: -2px;
-  color: #e5302a;
-}
-.dondlg .donurl {
-  font-weight: 600;
-}
-.dondlg .donurl a {
-  color: var(--y);
-}
-
 /* 6.1.0 — Paramètres › Contactez-moi */
 #contactp .ctxt {
   margin: 4px 0 8px;
@@ -5606,7 +5570,7 @@ main {
   color: var(--t) !important;
 }
 
-/* 6.4.0 — bouton Ko-fi (image) : en-tête, à droite de la documentation, et fenêtre « Offrir un café » */
+/* 6.4.0 — bouton Ko-fi (image) : en-tête, à droite de la documentation */
 header a.kofi {
   display: inline-flex;
   align-items: center;
@@ -5620,10 +5584,7 @@ a.kofi img {
 a.kofi:hover img {
   filter: brightness(1.08);
 }
-.dondlg .donbtn {
-  margin: 12px 0 6px;
-}
-/* 6.5.0 — bouton Ko-fi de l'en-tête moins haut (la fenêtre du lancement garde la taille d'origine) */
+/* 6.5.0 — bouton Ko-fi de l'en-tête moins haut */
 header a.kofi img {
   height: 26px !important;
   width: auto;
@@ -6199,6 +6160,19 @@ table.mtab tr:focus-within > td:first-child {
 table.mtab tr[tabindex]:focus {
   outline: none;
 }
+/* 6.14.34 : boutons jaunes Calculer et Sauvegarder (icône seule) — icônes agrandies */
+#calc,
+#dbsave {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+#calc svg.fa,
+#dbsave .ic,
+#dbsave .ic svg {
+  height: 1.7em;
+  vertical-align: middle;
+}
+
 /* ====================================================================================================================
    6.14.20 — Design responsive (ordinateur, tablette, téléphone) : rien ne déborde de la page ; les grands tableaux
    défilent horizontalement dans leur section ; menu replié derrière ☰ sous 768 px

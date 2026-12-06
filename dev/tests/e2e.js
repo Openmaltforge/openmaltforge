@@ -1245,7 +1245,7 @@ async function scenarioApp(label) {
           r.closest('label').previousElementSibling.textContent.includes('Volume à embouteiller') &&
           r.closest('label').nextElementSibling.textContent.includes('Date de brassage') &&
           [...document.querySelectorAll('.tgt > *')]
-            .map(x => x.textContent.replace(/[\d.]+/g, ''))
+            .map(x => (x.textContent.trim() || x.getAttribute('aria-label')).replace(/[\d.]+/g, ''))
             .join('|')
             .startsWith('DI cible|IBU cible|Calculer') &&
           getComputedStyle(document.querySelector('.tgt')).borderTopWidth === '1px'
@@ -4054,10 +4054,14 @@ check(
     );
     {
       /* suppression d'une police utilisée : fenêtre de remplacement avec auto-complétion */
-      await page.evaluate(() => {
+      await page.evaluate(async () => {
         window.__bcManual = true;
         const E = S.kv.equip;
-        window.__fsv = { f: E.fonts, m: E.fontmap, fnt: S.kv.recipe.etq.fnt, sh: S.kv.recipe.shfnt, bl: S.biblio.length };
+        /* 6.14.30 : la liste factice ci-dessous est enregistrée (et remplace les polices en base) : on garde le contenu
+           des vraies polices (lu par /api/police) pour les réécrire à la restauration */
+        const fdata = async n => { const b = await (await fetch('/api/police?n=' + encodeURIComponent(n))).blob(); return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); };
+        const keep = await Promise.all(E.fonts.map(async u => ({ ...u, d: u.d || (await fdata(u.n)) })));
+        window.__fsv = { f: keep, m: E.fontmap, fnt: S.kv.recipe.etq.fnt, sh: S.kv.recipe.shfnt, bl: S.biblio.length };
         E.fonts = ['Alpha Test', 'Beta Test', 'Gamma Test'].map(n => ({ n, d: 'data:font/ttf;base64,AA==' }));
         delete E.fontmap;
         S.kv.recipe.etq.fnt = 'u1';
@@ -4147,6 +4151,8 @@ check(
         d.querySelector('.ok').click();
         await new Promise(r => setTimeout(r, 500));
         await document.fonts.ready;
+        /* 6.14.30 : polices chargées à la demande (à l'affichage) : on la demande, comme le ferait une étiquette */
+        await document.fonts.load("16px 'LF Anton'").catch(() => 0);
         const faces = [...document.fonts].filter(f => f.family.replace(/["']/g, '') === 'LF Anton');
         const out = {
           ask,
@@ -4316,8 +4322,10 @@ check(
     {
       /* pagination de la liste des polices : à partir de 15 lignes */
       const o = await page.evaluate(async () => {
+        /* 6.14.30 : une sauvegarde pendant l'essai écrirait la liste factice en base : on garde le contenu des vraies polices */
+        const fdata = async n => { const b = await (await fetch('/api/police?n=' + encodeURIComponent(n))).blob(); return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); };
         const E = S.kv.equip,
-          sv = E.fonts,
+          sv = await Promise.all(E.fonts.map(async u => ({ ...u, d: u.d || (await fdata(u.n)) }))),
           out = {};
         const mk = n => Array.from({ length: n }, (_, i) => ({ n: 'Pol ' + String(i + 1).padStart(2, '0'), d: 'data:font/ttf;base64,AA==' }));
         const view = async n => {
@@ -4361,7 +4369,20 @@ check(
           UI = ['BebasNeue-Regular', 'Creepster-Regular', 'HennyPenny-Regular', 'StardosStencil-Regular', 'UnifrakturCook-Bold', 'Kalam-Regular', 'Bungee-Regular', 'PermanentMarker-Regular', 'KaushanScript-Regular'],
           out = {},
           sv = PG.fonts;
-        out.inDb = UI.every(n => E.fonts.some(x => x.n === n && /^data:font\//.test(x.d) && x.d.length > 20000));
+        /* 6.14.30 : contenu des polices lu par /api/police (l'état n'en garde que la liste) */
+        out.inDb = (
+          await Promise.all(
+            UI.map(async n => {
+              const x = E.fonts.find(u => u.n === n);
+              if (!x) return n + ' absente';
+              if (x.d) return /^data:font\//.test(x.d) && x.d.length > 20000 ? true : n + ' contenu';
+              const g = await fetch('/api/police?n=' + encodeURIComponent(n));
+              return g.ok && (await g.arrayBuffer()).byteLength > 15000 ? true : n + ' http ' + g.status;
+            })
+          )
+        ).filter(v => v !== true);
+        out.inDbKo = out.inDb.join(', ');
+        out.inDb = !out.inDb.length;
         PG.fonts = 0;
         FSORT = 0;
         show('params');
@@ -4525,6 +4546,7 @@ check(
       await wait(300);
       const r = await page.evaluate(async () => {
         await document.fonts.ready;
+        await document.fonts.load("16px 'Rock Salt'").catch(() => 0) /* 6.14.30 : chargée à la demande */;
         return {
           l: (S.kv.equip.fonts || []).length,
           n: (S.kv.equip.fonts || []).map(f => f.n),
@@ -6490,10 +6512,17 @@ check(
       check(
         'en-tête : « ＋ », voyant de la base et sauvegarde en icônes Lucide ; interrupteur de thème soleil / lune Lucide (traits)',
         await page.evaluate(() => {
+          show('conception');
           const th = [...document.querySelectorAll('#thsw svg')];
           return (
             !!document.querySelector('#dbst svg.fa-database') &&
             !!document.querySelector('#dbsave svg.fa-save') &&
+            /* 6.14.33 : Calculer et Sauvegarder = icône seule (sans texte), infobulle */
+            !noIc(document.querySelector('#dbsave').textContent) &&
+            document.querySelector('#dbsave').title === 'Enregistrer les données' &&
+            !!document.querySelector('#calc svg.fa-calc') &&
+            !noIc(document.querySelector('#calc').textContent) &&
+            /^Calculer : /.test(document.querySelector('#calc').title) &&
             th.length === 2 &&
             th.every(x => getComputedStyle(x).fill === 'none' && x.innerHTML.includes('path'))
           );
@@ -6821,31 +6850,12 @@ check(
           kb.href === 'https://ko-fi.com/G7U82APSVO' &&
           !!kb.querySelector('img[src="lib/kofi6.png"]') &&
           kb.querySelector('img').naturalWidth > 0;
-        window.__bcManual = true;
-        donDialog(); /* fenêtre du lancement */
-        for (let k = 0; k < 20 && !document.querySelector('.bcdlg.dondlg'); k++) await w(100);
-        /* 6.0.0 : fenêtre « Offrir un café » (adresse de don pas encore renseignée : un seul bouton Fermer) */
-        const dd = document.querySelector('.bcdlg.dondlg');
-        o.donDlg =
-          !!dd &&
-          /Offrir un café/.test(dd.textContent) &&
-          /GNU GPL v3/.test(dd.textContent) &&
-          /Ko-fi/.test(dd.textContent) &&
-          dd.querySelector('a.kofi[data-donopen]')?.href === 'https://ko-fi.com/G7U82APSVO' &&
-          !!dd.querySelector('a.kofi img[src="lib/kofi6.png"]') &&
-          !!dd.querySelector('.bcico svg') &&
-          !dd.querySelector('button.no') &&
-          dd.querySelector('button.ok').textContent === 'Plus tard';
-        /* « Plus tard » : rien n'est ouvert (le bouton Ko-fi ouvrirait la vraie page) */
-        if (dd) dd.querySelector('button.ok').click();
-        await w(150);
-        o.donClosed = !document.querySelector('.bcdlg');
-        window.__bcManual = false;
-        if (!o.donDlg) o.donTxt = dd ? dd.textContent : 'absente';
+        /* 6.14.28 : plus de fenêtre « Offrir un café » (ni au lancement, ni fonction donDialog) */
+        o.noDonDlg = typeof donDialog === 'undefined';
         return o;
       });
       check(
-        'courses : eaux minérales de la recette (litres ≥ stock) ; quantités figées dès l’ajout (Calculer, modification de ligne) ; quantité insuffisante = triangle orange + notification ; icône de don à droite de la documentation, bouton Ko-fi (image) dans l’en-tête et dans la fenêtre « Offrir un café » (seulement au lancement)',
+        'courses : eaux minérales de la recette (litres ≥ stock) ; quantités figées dès l’ajout (Calculer, modification de ligne) ; quantité insuffisante = triangle orange + notification ; icône de don à droite de la documentation, bouton Ko-fi (image) dans l’en-tête ; plus de fenêtre « Offrir un café »',
         Object.values(c5).every(Boolean),
         JSON.stringify(c5)
       );
@@ -7286,24 +7296,10 @@ check(
           p: !!p && /Contactez-moi/.test(p.querySelector('h3').textContent),
           a: !!a && a.textContent === 'openmaltforge@pm.me',
           copy: !!p.querySelector('button[data-ccopy]'),
-          en: await (async () => {
-            /* fenêtre du café traduite (anglais), puis fermée par « Later » */
-            const l0 = LANG;
-            setLang('en');
-            window.__bcManual = true;
-            donDialog();
-            for (let k = 0; k < 20 && !document.querySelector('.bcdlg.dondlg'); k++) await new Promise(r => setTimeout(r, 100));
-            const d = document.querySelector('.bcdlg.dondlg'),
-              t = d ? d.innerText : '';
-            if (d) d.querySelector('button.ok').click();
-            window.__bcManual = false;
-            setLang(l0);
-            return /free and open source/.test(t) && /Ko-fi/.test(t) && !/gratuit|Merci|Plus tard/.test(t);
-          })(),
-          launch: /navigator\.webdriver\) setTimeout\(donDialog/.test(document.querySelector('script[src*="app.js"]') ? await (await fetch(document.querySelector('script[src*="app.js"]').src)).text() : '')
+          launch: !/setTimeout\(donDialog/.test(document.querySelector('script[src*="app.js"]') ? await (await fetch(document.querySelector('script[src*="app.js"]').src)).text() : '')
         };
       });
-      check('Paramètres : section « Contactez-moi » (openmaltforge@pm.me, lien et copie) ; fenêtre « Offrir un café » au lancement', Object.values(ct).every(Boolean), JSON.stringify(ct));
+      check('Paramètres : section « Contactez-moi » (openmaltforge@pm.me, lien et copie) ; pas de fenêtre « Offrir un café » au lancement', Object.values(ct).every(Boolean), JSON.stringify(ct));
       /* internationalisation : aucun texte d'interface resté en français (anglais), prompt « À rechercher » traduit */
       const tr = await page.evaluate(async () => {
         const w = ms => new Promise(r => setTimeout(r, ms)),
@@ -7953,7 +7949,7 @@ async function scenarioI18n() {
           f = S.kv.equip.fonts || [];
         return {
           n: f.length,
-          d: f.every(x => /^data:font\//.test(x.d)),
+          d: f.every(x => x.h || /^data:font\//.test(x.d)) /* 6.14.30 : liste seule (h), contenu tant que pas enregistrée */,
           rows: document.querySelectorAll('#ftb tr').length,
           mh: getComputedStyle(w).maxHeight,
           ov: getComputedStyle(w).overflowY,
@@ -8183,8 +8179,9 @@ async function scenarioI18n() {
     }
     {
       /* Paramètres › Polices : suppression avec remplacement par défaut (Inter) + infobulle d'aperçu */
-      await page.evaluate(() => {
-        S.kv.equip.fonts.push({ n: 'Zeta Test', d: S.kv.equip.fonts[0].d });
+      await page.evaluate(async () => {
+        const fdata = async n => { const b = await (await fetch('/api/police?n=' + encodeURIComponent(n))).blob(); return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); };
+        S.kv.equip.fonts.push({ n: 'Zeta Test', d: await fdata(S.kv.equip.fonts[0].n) });
         show('params');
       });
       await wait(500);
@@ -8569,9 +8566,10 @@ async function scenarioI18n() {
       })
     );
     {
-      const r = await page.evaluate(() => {
+      const r = await page.evaluate(async () => {
+          const fdata = async n => { const b = await (await fetch('/api/police?n=' + encodeURIComponent(n))).blob(); return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); };
           const E = S.kv.equip,
-            d = E.fonts.find(x => x.n === 'CoveredByYourGrace-Regular').d;
+            d = await fdata('CoveredByYourGrace-Regular');
           E.fonts.push({ n: 'Superscratchy', d, b: 1 });
           const i = E.fonts.length - 1,
             f0 = S.kv.recipe.etq.fnt;
@@ -8622,7 +8620,7 @@ async function scenarioI18n() {
         const f = S.kv.equip.fonts,
           fs = [...document.fonts].filter(x => x.status === 'loaded').map(x => x.family.replace(/"/g, '') + '|' + x.style);
         return (
-          !FONTS_SEED.some(x => /scratchy/i.test(x.n)) &&
+          !FONTS_LIST.some(x => /scratchy/i.test(x.n)) &&
           !f.some(x => /scratchy/i.test(x.n)) &&
           !fontLocked('Superscratchy') &&
           f.some(x => x.n === 'CoveredByYourGrace-Regular' && x.b) &&
@@ -8885,7 +8883,7 @@ async function scenarioI18n() {
         String(nn)
       );
       await page.evaluate(() => {
-        S.kv.equip.fonts = S.kv.equip.fonts.filter(x => x && x.d && x.n && x.n !== 'Valide');
+        S.kv.equip.fonts = S.kv.equip.fonts.filter(x => x && x.n && x.n !== 'Valide' && x.n !== 'Sans données');
         save();
       });
       await wait(800);
@@ -9031,7 +9029,15 @@ async function scenarioI18n() {
       'anglais : conception sans libellé français courant (Calculer, Densité…)',
       await page.evaluate(() => {
         const t = document.body.innerText;
-        return !/Calculer|Densité initiale|Houblons \(/.test(t) && /Calculate/.test(t);
+        const c = document.querySelector('#calc'), sv = document.querySelector('#dbsave');
+        /* 6.14.33 : boutons Calculer et Sauvegarder en icônes seules, infobulles traduites */
+        return (
+          !/Calculer|Densité initiale|Houblons \(/.test(t) &&
+          /^Calculate/.test(c.title) &&
+          c.getAttribute('aria-label') === 'Calculate' &&
+          sv.title === 'Save the data' &&
+          sv.getAttribute('aria-label') === 'Save'
+        );
       })
     );
     await page.evaluate(() => show('labels'));

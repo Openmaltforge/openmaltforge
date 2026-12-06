@@ -27,6 +27,7 @@ const NAMES = {
   portrait: 'rectangle-vertical' /* 6.14.9 : bibliothèque, cartes en portrait */,
   paysage: 'rectangle-horizontal' /* 6.14.9 : bibliothèque, cartes en paysage */,
   menu: 'menu' /* 6.14.20 : menu replié (petits écrans) */,
+  calc: 'calculator' /* 6.14.33 : Conception, bouton Calculer */,
   fexport: 'file-output' /* 6.12.0 : bibliothèque, export beer.xml */,
   thermometer: 'thermometer',
   login: 'log-in',

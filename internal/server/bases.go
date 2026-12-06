@@ -87,7 +87,7 @@ func (s *Server) CreateBase(nom string, state []byte) error {
 	if _, err := os.Stat(p); err == nil {
 		return errExiste
 	}
-	if err := exportState(p, state); err != nil {
+	if err := exportState(p, state, s.db); err != nil {
 		os.Remove(p)
 		return err
 	}
