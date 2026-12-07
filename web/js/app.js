@@ -139,62 +139,188 @@ const EAUTO = [
   ['boil', 'Ébullition', 1],
   ['rinse', 'Chauffe eau de rinçage', 1]
 ];
-/* Paramètres › Unités : choix de l'utilisateur (Métrique / Imperial / US). Chaque ligne = [clé, libellé, icône, choix (segmenté si ≤ 2)] */
+/* Paramètres › Unités (6.15.0) : une ligne par grandeur = [clé, libellé, icône, choix] ; boutons segmentés ; la base garde
+   toujours les unités métriques (SG, EBC, °C, L, kg…) : seuls l'affichage et la saisie sont convertis */
 const UROWS = [
-  ['dens', 'Affichage de la densité', 'droplet', ['SG (1.XXX)', 'Plato (°P)', 'Brix (°Bx)']],
-  ['densin', 'Saisie de la densité', 'login', ['SG (1.XXX)', 'Plato (°P)', 'Brix (°Bx)']],
+  ['dens', 'Affichage de la densité', 'droplet', ['SG (1.XXX)', 'Plato (°P)']],
   ['col', 'Couleur par défaut', 'beer', ['EBC', 'SRM']],
-  ['grain', 'Couleur du grain', 'wheat', ['Valeur par défaut', 'EBC', 'SRM', '°Lovibond']],
-  ['temp', 'Température', 'thermometer', ['°F', '°C']],
+  ['temp', 'Température', 'thermometer', ['°C', '°F']],
   ['vol', 'Volume', 'beaker', ['Litre', 'Gallon US', 'Gallon impérial']],
   ['poids', 'Poids', 'weight', ['KG', 'Livre (lb)']],
-  ['hop', 'Houblon', 'scale', ['Gramme', 'Once (oz)']],
   ['carbo', 'Carbonatation', 'beer', ['CO2-vol', 'g/L']],
   ['pres', 'Pression', 'gauge', ['Bar', 'PSI', 'kPa']],
   ['alt', 'Altitude', 'mountain', ['Mètres', 'Pieds']],
   ['dia', 'Pouvoir diastatique', 'wheat', ['°Lintner', '°WK']]
 ];
-const UPRE = {
-  metric: { dens: 'SG (1.XXX)', densin: 'SG (1.XXX)', col: 'EBC', grain: 'Valeur par défaut', temp: '°C', vol: 'Litre', poids: 'KG', hop: 'Gramme', carbo: 'CO2-vol', pres: 'Bar', alt: 'Mètres', dia: '°Lintner' },
-  imperial: { dens: 'SG (1.XXX)', densin: 'SG (1.XXX)', col: 'SRM', grain: 'Valeur par défaut', temp: '°F', vol: 'Gallon impérial', poids: 'Livre (lb)', hop: 'Once (oz)', carbo: 'CO2-vol', pres: 'PSI', alt: 'Pieds', dia: '°Lintner' },
-  us: { dens: 'SG (1.XXX)', densin: 'SG (1.XXX)', col: 'SRM', grain: 'Valeur par défaut', temp: '°F', vol: 'Gallon US', poids: 'Livre (lb)', hop: 'Once (oz)', carbo: 'CO2-vol', pres: 'PSI', alt: 'Pieds', dia: '°Lintner' }
+/* 6.15.7 : symbole de la devise (Paramètres › Unités), « € » par défaut ; montants inchangés (pas de conversion) */
+const DEVDEF = '€',
+  cur = () => String((S.kv && S.kv.equip && S.kv.equip.devise) || '').trim() || DEVDEF;
+/* 6.15.5 : grandeurs masquées dans Paramètres › Unités (aucune valeur de l'application ne les utilise encore) */
+const UHIDE = { pres: 1, alt: 1, dia: 1 };
+/* unités par défaut : la première de chaque ligne */
+const UDEF = Object.fromEntries(UROWS.map(([k, , , o]) => [k, o[0]]));
+/* unité choisie pour une grandeur (valeur inconnue ou absente = unité par défaut) */
+const UN = k => {
+  const u = (S.kv && S.kv.equip && S.kv.equip.units) || {},
+    r = UROWS.find(x => x[0] === k);
+  return r && r[3].includes(u[k]) ? u[k] : UDEF[k];
 };
-const UNAMES = [
-  ['metric', 'Métrique'],
-  ['imperial', 'Imperial'],
-  ['us', 'US']
-];
-const uSys = () => {
-  const u = S.kv.equip.units || {};
-  return (UNAMES.find(([k]) => UROWS.every(([r]) => u[r] === UPRE[k][r])) || [''])[0];
-};
-/* section Unités : désactivée (grisée, champs non modifiables) en attendant son développement */
-let UNITS_LOCKED = true;
-const unitsPanel = () => {
-  const u = S.kv.equip.units || UPRE.metric,
-    sys = uSys(),
-    lk = UNITS_LOCKED ? ' disabled' : '';
-  return `<div class="panel${UNITS_LOCKED ? ' lock' : ''}" id="unitsp"${UNITS_LOCKED ? ' inert aria-disabled="true" title="Section en cours de développement"' : ''}><h3>Unités<span class="useg">${UNAMES.map(([k, n]) => `<button${lk} data-usys="${k}"${k === sys ? ' class="on"' : ''}>${n}</button>`).join('')}</span></h3>${UROWS.map(([k, l, i, o]) => `<div class="urow"><span class="uic">${ic(i)}</span><span class="ul">${l}</span>${o.length <= 2 ? `<span class="useg">${o.map(v => `<button${lk} data-ukb="${k}" data-uv="${esc(v)}"${u[k] === v ? ' class="on"' : ''}>${v}</button>`).join('')}</span>` : `<select${lk} data-uk="${k}">${o.map(v => `<option${u[k] === v ? ' selected' : ''}>${v}</option>`).join('')}</select>`}</div>`).join('')}<small class="un-n">Préférences d’unités enregistrées dans la base.</small></div>`;
-};
+/* densité : SG en base ; Plato à l'affichage / à la saisie si choisi */
+const sgPlato = sg => -616.868 + 1111.14 * sg - 630.272 * sg * sg + 135.997 * sg * sg * sg,
+  platoSg = p => 1 + p / (258.6 - (p / 258.2) * 227.1),
+  uPlato = () => UN('dens') === 'Plato (°P)',
+  /* valeur affichée (nombre) d'une densité SG, et décimales */
+  dV = sg => (uPlato() ? sgPlato(+sg) : +sg),
+  dDec = () => (uPlato() ? 1 : 3),
+  /* valeur saisie (unité choisie) → SG */
+  dIn = v => (v === '' || v == null || isNaN(v) ? v : uPlato() ? +platoSg(+v).toFixed(4) : +v),
+  /* texte d'une densité : « 1,050 » ou « 12,4 °P » */
+  dF = sg => (uPlato() ? nf(sgPlato(+sg), 1) + ' °P' : nf(+sg, 3)),
+  /* texte sans unité (colonnes dont l'en-tête porte l'unité) */
+  dN = sg => nf(dV(sg), dDec()),
+  dUnit = () => (uPlato() ? '°P' : 'SG');
+/* couleur : EBC en base (styles BJCP : SRM en base) ; SRM = EBC / 1,97 */
+const uSrm = () => UN('col') === 'SRM',
+  cV = ebc => (uSrm() ? +ebc / 1.97 : +ebc),
+  cDec = () => (uSrm() ? 1 : 0),
+  cIn = v => (v === '' || v == null || isNaN(v) ? v : uSrm() ? +(+v * 1.97).toFixed(2) : +v),
+  cN = ebc => nf(cV(ebc), cDec()),
+  cF = ebc => cN(ebc) + ' ' + UN('col'),
+  /* styles : plages en SRM dans la base */
+  cSrmV = srm => (uSrm() ? +srm : +srm * 1.97),
+  cSrmIn = v => (v === '' || v == null || isNaN(v) ? v : uSrm() ? +v : +(+v / 1.97).toFixed(2));
+/* température : °C en base ; °F = °C × 9/5 + 32 ; vitesses de chauffe (°C/min) : × 1,8 */
+const uF = () => UN('temp') === '°F',
+  tU = () => (uF() ? '°F' : '°C'),
+  tV = c => (uF() ? (+c * 9) / 5 + 32 : +c),
+  /* valeur d'un champ (au dixième, zéros inutiles retirés) ; vide / non numérique inchangé */
+  tFld = c => (c === '' || c == null || isNaN(c) ? (c ?? '') : +tV(c).toFixed(1)),
+  tIn = v => (v === '' || v == null || isNaN(v) ? v : uF() ? +(((+v - 32) * 5) / 9).toFixed(2) : +v),
+  /* texte : « 65 » / « 149 » (décimales d, zéros inutiles retirés si d absent) */
+  tN = (c, d) => (d == null ? String(+tV(c).toFixed(1)).replace('.', ',') : nf(tV(c), d)),
+  tF = (c, d) => tN(c, d) + ' ' + tU(),
+  tRV = r => (uF() ? +r * 1.8 : +r),
+  tRIn = v => (v === '' || v == null || isNaN(v) ? v : uF() ? +(+v / 1.8).toFixed(3) : +v);
+/* volume (6.15.2) : litres en base ; gallon US 3,785411784 L, impérial 4,54609 L. Les grandeurs « par kg » (ratio,
+   rétention, occupation, absorption) et l'évaporation (L/h) suivent l'unité de volume ; les concentrations (g/L, mg/L),
+   le potentiel (L°/kg) et le prix du m³ ne changent pas */
+const vK = () => (UN('vol') === 'Gallon US' ? 3.785411784 : UN('vol') === 'Gallon impérial' ? 4.54609 : 1),
+  uGal = () => vK() !== 1,
+  vU = () => (uGal() ? 'gal' : 'L'),
+  vV = l => +l / vK(),
+  /* décimales : au moins 2 en gallons */
+  vD = d => (uGal() ? Math.max(d, 2) : d),
+  vN = (l, d) => nf(vV(l), vD(d)),
+  vF = (l, d) => vN(l, d) + ' ' + vU(),
+  /* valeur d'un champ : inchangée en litres ; en gallons, 3 décimales au plus */
+  vFld = l => (l === '' || l == null || isNaN(l) || !uGal() ? (l ?? '') : +vV(l).toFixed(3)),
+  vIn = v => (v === '' || v == null || isNaN(v) || !uGal() ? v : +(+v * vK()).toFixed(4)),
+  /* prix au volume (€/L en base) */
+  vPV = p => +p * vK(),
+  vPIn = v => (v === '' || v == null || isNaN(v) || !uGal() ? v : +(+v / vK()).toFixed(4));
+/* poids (6.15.3) : kg et g en base ; Livre (lb) = 0,45359237 kg, once (oz) = 28,349523125 g (houblons, ingrédients,
+   minéraux, sucre) ; prix €/kg → €/lb, €/g → €/oz ; grandeurs « par kg » → « par lb » */
+const uLb = () => UN('poids') === 'Livre (lb)',
+  kK = () => (uLb() ? 0.45359237 : 1),
+  gK = () => (uLb() ? 28.349523125 : 1),
+  kU = () => (uLb() ? 'lb' : 'kg'),
+  gU = () => (uLb() ? 'oz' : 'g'),
+  kV = kg => +kg / kK(),
+  gV = g => +g / gK(),
+  /* décimales : au moins 2 en oz / lb */
+  wD = d => (uLb() ? Math.max(d, 2) : d),
+  kN = (kg, d) => nf(kV(kg), wD(d)),
+  kF = (kg, d) => kN(kg, d) + ' ' + kU(),
+  gN = (g, d) => nf(gV(g), wD(d)),
+  gF = (g, d) => gN(g, d) + ' ' + gU(),
+  /* champs : inchangés en kg / g ; en lb / oz, 3 décimales au plus */
+  kFld = kg => (kg === '' || kg == null || isNaN(kg) || !uLb() ? (kg ?? '') : +kV(kg).toFixed(3)),
+  kIn = v => (v === '' || v == null || isNaN(v) || !uLb() ? v : +(+v * kK()).toFixed(5)),
+  gFld = g => (g === '' || g == null || isNaN(g) || !uLb() ? (g ?? '') : +gV(g).toFixed(3)),
+  gIn = v => (v === '' || v == null || isNaN(v) || !uLb() ? v : +(+v * gK()).toFixed(3)),
+  /* prix au poids : €/kg → €/lb, €/g → €/oz */
+  pkV = p => +p * kK(),
+  pgV = p => +p * gK(),
+  pkIn = v => (v === '' || v == null || isNaN(v) || !uLb() ? v : +(+v / kK()).toFixed(5)),
+  pgIn = v => (v === '' || v == null || isNaN(v) || !uLb() ? v : +(+v / gK()).toFixed(6)),
+  /* ligne de recette : malts en g (affichés en kg / lb), houblons et ingrédients en g (affichés en g / oz) */
+  rgFld = (k, g) => (k === 'malts' ? (uLb() ? +(+g / 453.59237).toFixed(3) : g / 1000) : k === 'hops' || k === 'ings' ? gFld(g) : g),
+  rgIn = (k, v) => (k === 'malts' ? Math.round(+v * 1000 * kK()) : k === 'hops' || k === 'ings' ? +(+v * gK()).toFixed(2) : v);
+/* carbonatation (6.15.4) : volumes de CO₂ en base ; g/L = vol × 1,977 (masse volumique du CO₂ à 0 °C, 1 atm) */
+const uGl = () => UN('carbo') === 'g/L',
+  coU = () => (uGl() ? 'g/L' : 'vol'),
+  coN = v => nf(uGl() ? +v * 1.977 : +v, 2),
+  coF = v => coN(v) + ' ' + coU();
+/* clés de S.kv.equip / S.kv.equip.w / Calculs exprimées en volume (1) ou en volume par kg (2), par heure */
+const UVK = { vol: 1, evap: 1, cmax: 1, mort: 1, fmax: 1, pferm: 1, cv: 1, hv: 1, ratio: 2, ratioD: 2, abs: 2, occ: 2, ret: 2 },
+  /* valeur affichée d'une clé UVK (L, L/kg → gal, gal/lb…) et saisie → base */
+  uvV = (k, v) => (+v / vK()) * (UVK[k] === 2 ? kK() : 1),
+  uvOn = k => uGal() || (UVK[k] === 2 && uLb()),
+  uvFld = (k, v) => (v === '' || v == null || isNaN(v) || !uvOn(k) ? (v ?? '') : +uvV(k, v).toFixed(3)),
+  uvIn = (k, v) => (v === '' || v == null || isNaN(v) || !uvOn(k) ? v : +((+v * vK()) / (UVK[k] === 2 ? kK() : 1)).toFixed(4));
+/* champs data-e (S.kv.equip) dont la valeur suit l'unité choisie : affichage / saisie */
+const eFld = (k, v) =>
+    k === 'ogT'
+      ? +dV(v).toFixed(dDec())
+      : k === 't0'
+        ? tFld(v)
+        : k === 'chauffe' || k === 'refroid'
+          ? +tRV(v).toFixed(2)
+          : UVK[k]
+            ? uvFld(k, v)
+            : v,
+  eIn = (k, v) =>
+    k === 'ogT'
+      ? dIn(v)
+      : k === 't0'
+        ? tIn(v)
+        : k === 'chauffe' || k === 'refroid'
+          ? tRIn(v)
+          : UVK[k]
+            ? uvIn(k, v)
+            : v,
+  /* libellé : « °C », « (L) », « L/kg », « L/h », « €/L » remplacés par l'unité choisie */
+  tLab = l =>
+    String(l)
+      .replace(/°C/g, tU())
+      .replace(/\(L\)/g, '(' + vU() + ')')
+      .replace(/(^|[^\p{L}])L\/(kg|h)\b/gu, '$1' + vU() + '/$2')
+      .replace(/€\/L\b/g, '€/' + vU())
+      /* 6.15.3 : poids */
+      .replace(/(^|[^\p{L}°])(L|gal|€)\/kg\b/gu, '$1$2/' + kU())
+      .replace(/\(kg\)/g, '(' + kU() + ')')
+      .replace(/\(g\)/g, '(' + gU() + ')')
+      .replace(/€\/g\b/g, '€/' + gU())
+      /* 6.15.7 : symbole de la devise */
+      .replace(/€/g, cur());
+const unitsPanel = () =>
+  `<div class="panel" id="unitsp"><h3>Unités</h3>${UROWS.filter(([k]) => !UHIDE[k]).map(([k, l, i, o]) => `<div class="urow"><span class="uic">${ic(i)}</span><span class="ul">${l}</span><span class="useg">${o.map(v => `<button data-ukb="${k}" data-uv="${esc(v)}"${UN(k) === v ? ' class="on"' : ''}>${v}</button>`).join('')}</span></div>`).join('')}<div class="urow"><span class="uic">${ic('banknote')}</span><span class="ul">Devise</span><span class="useg"><input type="text" id="devin" maxlength="5" value="${esc(cur())}" placeholder="${DEVDEF}" aria-label="Devise"></span></div><small class="un-n">Préférences d’unités enregistrées dans la base.</small></div>`;
 const unitsRefresh = () => {
   const p = document.getElementById('unitsp');
   if (p) p.outerHTML = unitsPanel();
 };
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-usys],[data-ukb]');
-  if (!b || !S.kv || UNITS_LOCKED) return;
-  const E = S.kv.equip;
-  if (b.dataset.usys) E.units = { ...UPRE[b.dataset.usys] };
-  else E.units = { ...E.units, [b.dataset.ukb]: b.dataset.uv };
-  unitsRefresh();
-  save();
-});
+/* symbole de la devise : enregistré à la validation du champ (Entrée, sortie), puis écran redessiné ; vide = « € » */
 document.addEventListener('change', e => {
-  const t = e.target;
-  if (!t || !t.dataset || !t.dataset.uk || !S.kv || UNITS_LOCKED) return;
-  S.kv.equip.units = { ...S.kv.equip.units, [t.dataset.uk]: t.value };
-  unitsRefresh();
+  if (!e.target || e.target.id !== 'devin' || !S.kv) return;
+  const v = e.target.value.trim();
+  if (v && v !== DEVDEF) S.kv.equip.devise = v;
+  else delete S.kv.equip.devise;
   save();
+  const y = window.scrollY;
+  show(CURSCR);
+  window.scrollTo(0, y);
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-ukb]');
+  if (!b || !S.kv) return;
+  const E = S.kv.equip;
+  if (UN(b.dataset.ukb) === b.dataset.uv) return;
+  E.units = { ...E.units, [b.dataset.ukb]: b.dataset.uv };
+  save();
+  /* toutes les valeurs affichées changent d'unité : l'écran courant est redessiné (position de défilement gardée) */
+  const y = window.scrollY;
+  show(CURSCR);
+  window.scrollTo(0, y);
 });
 /* lignes « système » de la table consommables : prix du kWh et du m³ d'eau (modifiables, non supprimables) */
 const SYSC = { kwh: { name: 'Électricité', unite: 'kWh', old: 'prix_kwh', def: 0.2 }, m3: { name: 'Eau', unite: 'm³', old: 'prix_m3', def: 4 } };
@@ -223,7 +349,7 @@ const defaults = () => ({
     evap: 3,
     ratio: 3,
     ratioD: 3,
-    units: { ...UPRE.metric },
+    units: { ...UDEF },
     t0: 12,
     chauffe: 1.5,
     refroid: 2,
@@ -276,7 +402,8 @@ function migrate() {
   S.kv = S.kv || {};
   S.kv.equip = { ...D.equip, ...S.kv.equip };
   S.kv.equip.coef = { ...D.equip.coef, ...(S.kv.equip.coef || {}) };
-  S.kv.equip.units = { ...UPRE.metric, ...(S.kv.equip.units || {}) };
+  /* 6.15.0 : unités connues seulement (anciennes lignes « saisie de la densité », « couleur du grain », « houblon » retirées) */
+  S.kv.equip.units = Object.fromEntries(UROWS.map(([k]) => [k, UN(k)]));
   S.kv.recipe = { ...D.recipe, ...S.kv.recipe };
   if (!S.kv.equip.vb1) {
     /* volume à embouteiller / durée d'ébullition par défaut : reprennent les valeurs actuelles */
@@ -680,6 +807,8 @@ async function useState() {
   if (!o || typeof o !== 'object' || !o.kv) throw new Error('réponse du serveur invalide');
   dbHdr(r);
   S = o;
+  /* 6.15.12 : base (re)chargée — création, ouverture, import : la ligne « Base de données » mémorisée n'est plus valable */
+  DBINFO = null;
   migrate();
   i18nMerge();
   lblRegFonts();
@@ -734,7 +863,7 @@ const reglagesPanel = () => {
     .map(([v, l]) => `<option value="${v}"${(E.courAuto || '') === v ? ' selected' : ''}>${l}</option>`)
     .join('')}</select></div>
 <div class="rgrow"><span class="ul">Langue</span><select id="langsel">${LANGS.map(([c, n]) => `<option value="${c}"${c === LANG ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
-<div class="rgrow rgdb"><span class="ul"><b>Base de données :</b> <span id="dbinfo">Lecture du fichier…</span></span><span class="rgbtns"><button id="dbexp" title="Télécharger une copie de la base SQLite (état actuel, modifications non enregistrées comprises)">⬇ Exporter la base…</button><button id="dbchg" title="Remplacer la base par le contenu d’un autre fichier .sqlite (une copie de la base actuelle est conservée)">📂 Changer de base…</button><button id="dbnew" title="Créer une nouvelle base de données dans le dossier d’OpenMaltForge et l’ouvrir">＋ Créer une base de données…</button></span></div></div>`;
+<div class="rgrow rgdb"><span class="ul"><b>Base de données :</b> <span id="dbinfo"${DBINFO ? ` title="${esc(DBINFO.t)}"` : ''}>${DBINFO ? DBINFO.h : 'Lecture du fichier…'}</span></span><span class="rgbtns"><button id="dbexp" title="Télécharger une copie de la base SQLite (état actuel, modifications non enregistrées comprises)">⬇ Exporter la base…</button><button id="dbchg" title="Remplacer la base par le contenu d’un autre fichier .sqlite (une copie de la base actuelle est conservée)">📂 Changer de base…</button><button id="dbnew" title="Créer une nouvelle base de données dans le dossier d’OpenMaltForge et l’ouvrir">＋ Créer une base de données…</button></span></div></div>`;
 };
 /* 6.14.8 : vue cartes de la Bibliothèque — sélecteur portrait / paysage (mémorisé) ; 6.14.9 : même sélecteur que le thème */
 document.addEventListener('click', e => {
@@ -777,20 +906,26 @@ document.addEventListener('change', e => {
   persist();
 });
 const dbPath = () => (DB && DB.path) || dbName();
+/* 6.15.8 : dernier contenu affiché (nom ou liste des bases), réutilisé au redessin des Paramètres : la ligne garde sa hauteur
+   (avant, « Lecture du fichier… » puis la liste déroulante faisaient sauter les sections, ex. à chaque clic dans Unités) */
+let DBINFO = null;
 async function dbInfo() {
   const box = document.getElementById('dbinfo');
   if (!box) return;
   try {
     if (PEND) await persist();
     const i = await (await api('api/info')).json();
-    box.textContent = i.nom;
-    box.title = i.chemin;
     /* 6.11.0 : plusieurs bases dans le dossier → liste pour passer de l'une à l'autre */
-    const l = await (await api('api/bases')).json();
-    if (l.bases && l.bases.length > 1) {
-      box.innerHTML = `<select id="dbsel" title="Ouvrir une autre base du dossier d’OpenMaltForge">${l.bases.map(b => `<option value="${esc(b)}"${b === l.actif ? ' selected' : ''}>${escH(b.replace(/\.sqlite$/i, ''))}</option>`).join('')}</select>`;
-      box.title = i.chemin;
-    }
+    const l = await (await api('api/bases')).json(),
+      h =
+        l.bases && l.bases.length > 1
+          ? `<select id="dbsel" title="Ouvrir une autre base du dossier d’OpenMaltForge">${l.bases.map(b => `<option value="${esc(b)}"${b === l.actif ? ' selected' : ''}>${escH(b.replace(/\.sqlite$/i, ''))}</option>`).join('')}</select>`
+          : escH(i.nom);
+    DBINFO = { h, t: i.chemin };
+    const b2 = document.getElementById('dbinfo');
+    if (!b2) return;
+    if (b2.innerHTML !== h) b2.innerHTML = h;
+    b2.title = i.chemin;
   } catch (e) {
     box.textContent = '⚠ ' + ((e && e.message) || e);
   }
@@ -1070,7 +1205,7 @@ async function adjust() {
         x.g = k === 'malts' ? Math.round((T * x.p) / 100) : Math.round(((T * x.p) / 100) * 10) / 10;
       });
       document.querySelectorAll(`.rin[data-k="${k}"][data-f="g"]`).forEach(el => {
-        el.value = k === 'malts' ? a[+el.dataset.i].g / 1000 : a[+el.dataset.i].g;
+        el.value = rgFld(k, a[+el.dataset.i].g);
       });
     });
     refresh();
@@ -1112,10 +1247,10 @@ async function adjust() {
     if ((S.kv.equip.coef[h.use] ?? 1) > 0) h.g = Math.round(h.g * g * 10) / 10;
   });
   document.querySelectorAll('.rin[data-f="g"]').forEach(el => {
-    el.value = R[el.dataset.k][el.dataset.i].g / (el.dataset.k === 'malts' ? 1000 : 1);
+    el.value = rgFld(el.dataset.k, R[el.dataset.k][el.dataset.i].g);
   });
   refresh();
-  notify('calc', '✔ Recalculé : DI ' + og.toFixed(3) + ' / ' + ib + ' IBU', 'ok');
+  notify('calc', '✔ Recalculé : DI ' + dF(og) + ' / ' + ib + ' IBU', 'ok');
   save();
 }
 function ratios(c) {
@@ -1158,13 +1293,13 @@ function elecPlan() {
     let rl = null;
     if (e && prev === null) {
       L[0].min = Math.max(0, (+r.t - t0) / ch);
-      L[0].label = 'Montée en température initiale (' + t0 + ' → ' + +r.t + ' °C)';
+      L[0].label = 'Montée en température initiale (' + tN(t0) + ' → ' + tN(r.t) + ' ' + tU() + ')';
     }
     if (i > 0)
       rl = {
         key: 'r:' + K[i],
         kind: 'ramp',
-        label: 'Montée en température' + (e && prev !== null ? ' (' + prev + ' → ' + +r.t + ' °C)' : ''),
+        label: 'Montée en température' + (e && prev !== null ? ' (' + tN(prev) + ' → ' + tN(r.t) + ' ' + tU() + ')' : ''),
         min: e && prev !== null ? Math.max(0, (+r.t - prev) / ch) : 0,
         def: 3000
       };
@@ -1173,7 +1308,7 @@ function elecPlan() {
     L.push({
       key: 'p:' + K[i],
       kind: 'pal',
-      label: String(r.k || '') + (hasT(r) ? ' (' + +r.t + ' °C)' : ''),
+      label: String(r.k || '') + (hasT(r) ? ' (' + tF(r.t) + ')' : ''),
       min: dm(r),
       def: r.role === 'boil' ? 3000 : 0
     });
@@ -1187,7 +1322,7 @@ function elecPlan() {
   L.push({
     key: 'rinse',
     kind: 'rinse',
-    label: 'Chauffe eau de rinçage' + (rr && hasT(rr) ? ' (' + t0 + ' → ' + +rr.t + ' °C)' : ''),
+    label: 'Chauffe eau de rinçage' + (rr && hasT(rr) ? ' (' + tN(t0) + ' → ' + tN(rr.t) + ' ' + tU() + ')' : ''),
     min: rr && hasT(rr) ? Math.max(0, (+rr.t - t0) / ch) * rf : 0,
     def: 3000
   });
@@ -1304,6 +1439,18 @@ function stockBack(R) {
 }
 /* ---------- courses : caddie (stock insuffisant pour la recette) → liste de courses imprimable ---------- */
 const CUN = { malts: 'kg', hops: 'g', yeasts: 'sachet(s)', ings: 'g', conso: 'unité(s)', eaux: 'L' },
+  /* 6.15.2 : quantité / unité d'un article des courses dans l'unité choisie (eaux : litres en base) */
+  cQ = (t, x) =>
+    t === 'eaux'
+      ? +vV(+x || 0).toFixed(uGal() ? 3 : 2)
+      : t === 'malts' && uLb()
+        ? +kV(+x || 0).toFixed(3)
+        : (t === 'hops' || t === 'ings') && uLb()
+          ? +gV(+x || 0).toFixed(2)
+          : x,
+  cUn = t => (t === 'eaux' ? vU() : t === 'malts' ? kU() : t === 'hops' || t === 'ings' ? gU() : CUN[t]),
+  /* quantité saisie dans les courses → unité du stock (6.15.2 / 6.15.3) */
+  cQIn = (t, v) => (t === 'eaux' ? vIn(v) : t === 'malts' ? kIn(v) : t === 'hops' || t === 'ings' ? gIn(v) : v),
   CNM = { malts: 'Malts', hops: 'Houblons', yeasts: 'Levures', ings: 'Ingrédients', conso: 'Consommables', eaux: 'Eaux minérales' },
   CPR = { malts: 'prix_kg', hops: 'prix_g', yeasts: 'prix_sachet', ings: 'prix_g', conso: 'prix', eaux: 'prix_l' },
   cfr = (v, d = 3) => (+v || 0).toLocaleString('fr-FR', { maximumFractionDigits: d });
@@ -1412,7 +1559,7 @@ function courWarn() {
     if (low) bad.push(c.n);
     if (w) {
       w.hidden = !low;
-      w.title = low ? `Quantité insuffisante : il manque ${cfr(m)} ${CUN[c.t]} pour la recette` : '';
+      w.title = low ? `Quantité insuffisante : il manque ${cfr(cQ(c.t, m))} ${cUn(c.t)} pour la recette` : '';
     }
   });
   warnSet('courses', bad.length ? '⚠ Liste de courses : quantité insuffisante pour ' + bad.join(', ') : '');
@@ -1478,7 +1625,7 @@ function updCart() {
       b.title = on
         ? 'Déjà dans la liste de courses'
         : m > 0
-          ? `Stock insuffisant : il manque ${cfr(m)} ${CUN[k]} — ajouter à la liste de courses`
+          ? `Stock insuffisant : il manque ${cfr(cQ(k, m))} ${cUn(k)} — ajouter à la liste de courses`
           : 'Ajouter à la liste de courses';
     };
   document.querySelectorAll('button[data-cart]').forEach(b => {
@@ -1531,7 +1678,7 @@ function courAddItem(k, name, manual, rec) {
   save();
   courRefresh();
   if (msg) {
-    msg.textContent = '✔ « ' + d.name + ' » : ' + cfr(c.q) + ' ' + CUN[k] + ' dans la liste de courses (' + courList().length + ' article(s))';
+    msg.textContent = '✔ « ' + d.name + ' » : ' + cfr(cQ(k, c.q)) + ' ' + cUn(k) + ' dans la liste de courses (' + courList().length + ' article(s))';
     msg.className = 'ok';
   }
 }
@@ -1548,12 +1695,12 @@ function coursesBox() {
           .filter(([c]) => c.t === t)
           .map(
             ([c, i]) =>
-              `<tr><td>${esc(c.n)}</td><td class="cqc"><button class="cinfo" data-cinfo="${i}" aria-label="État du stock">${ic('info')}</button><input class="rin" type="number" min="0" step="any" data-cq="${i}" value="${c.q}"><span class="cwarn" data-ci="${i}" hidden>⚠</span></td><td class="un">${CUN[t]}</td><td class="pc" id="cpx${i}">${nf(courPrice(c), 2)}</td><td class="xc"><button class="cart" tabindex="-1" aria-hidden="true" hidden>🛒</button><button class="x" data-cdel="${i}" title="Retirer de la liste">✕</button></td></tr>`
+              `<tr><td>${esc(c.n)}</td><td class="cqc"><button class="cinfo" data-cinfo="${i}" aria-label="État du stock">${ic('info')}</button><input class="rin" type="number" min="0" step="any" data-cq="${i}" value="${cQ(t, c.q)}"><span class="cwarn" data-ci="${i}" hidden>⚠</span></td><td class="un">${cUn(t)}</td><td class="pc" id="cpx${i}">${nf(courPrice(c), 2)}</td><td class="xc"><button class="cart" tabindex="-1" aria-hidden="true" hidden>🛒</button><button class="x" data-cdel="${i}" title="Retirer de la liste">✕</button></td></tr>`
           )
           .join('')
     )
     .join('');
-  return `<div class="panel"><h3>🛒 Courses<button id="cpp" title="Imprimer la liste de courses">🖨</button></h3><table class="rvt cour"><tr><th>Article</th><th>À acheter</th><th>Unité</th><th>Estimation (€)</th><th></th></tr>${rows}</table><div class="ctot">Total estimé : <b id="ctot">${nf(courTot(), 2)}</b> €</div></div>`;
+  return `<div class="panel"><h3>🛒 Courses<button id="cpp" title="Imprimer la liste de courses">🖨</button></h3><table class="rvt cour"><tr><th>Article</th><th>À acheter</th><th>Unité</th><th>Estimation (${cur()})</th><th></th></tr>${rows}</table><div class="ctot">Total estimé : <b id="ctot">${nf(courTot(), 2)}</b> ${cur()}</div></div>`;
 }
 /* 6.6.0 : bouton info d'un article des courses — après 1 s de survol (ou au clic), état du stock du composant :
    stock actuel, besoin de la recette en cours, stock après achat, puis après brassage */
@@ -1562,8 +1709,8 @@ function courInfo(i) {
   if (!c) return '';
   const R = S.kv.recipe,
     d = find(c.t, c.n),
-    u = tx(CUN[c.t]),
-    v = x => cfr(x) + ' ' + u,
+    u = tx(cUn(c.t)),
+    v = x => cfr(cQ(c.t, x)) + ' ' + u,
     need = stockUse(R)
       .filter(([t, n]) => t === c.t && n === (d || {}).name)
       .reduce((a, x) => a + x[2], 0),
@@ -1626,7 +1773,7 @@ function coursesHtml() {
         .sort((a, b) => a.n.localeCompare(b.n, 'fr'))
         .map(
           c =>
-            `<tr><td class="bx"><i></i></td><td>${esc(c.n)}</td><td class="r">${cfr(c.q)} <small>${CUN[t]}</small></td><td class="r">${courPrice(c) ? cfr(courPrice(c), 2) + ' €' : '–'}</td></tr>`
+            `<tr><td class="bx"><i></i></td><td>${esc(c.n)}</td><td class="r">${cfr(cQ(t, c.q))} <small>${cUn(t)}</small></td><td class="r">${courPrice(c) ? cfr(courPrice(c), 2) + ' ' + cur() : '–'}</td></tr>`
         )
         .join('');
       return `<section><h3><i><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[{ malts: 'wheat', hops: 'leaf', yeasts: 'flask', ings: 'mortar', conso: 'box', eaux: 'droplet' }[t]] || ''}</svg></i>${CNM[t]}<em>${L.filter(c => c.t === t).length}</em></h3><table><tr><th></th><th>Article</th><th class="r">Quantité</th><th class="r">Estim.</th></tr>${rows}</table></section>`;
@@ -1667,7 +1814,7 @@ td.bx i{display:block;width:13px;height:13px;border:1.5px solid #5b6878;border-r
 footer{padding:8px 22px 12px;text-align:center;font-size:10.5px;color:#8a95a5}
 </style></head><body><div class="box"><header><svg class="g" viewBox="0 0 46 56" width="40" height="48">${bxGlass('#d9962a').replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><div><h1>Liste de courses</h1><div class="m"><span>${dt}</span><span>${L.length} article${L.length > 1 ? 's' : ''}</span></div></div></header><div class="bd">${
     L.length
-      ? `<div class="ks">${kinds.map(t => tile(CNM[t], L.filter(c => c.t === t).length)).join('')}${tile('Estimation', cfr(courTot(), 2), '€')}</div><div class="gr">${kinds.map(card).join('')}</div><div class="tot">Total estimé <b>${cfr(courTot(), 2)} €</b></div>`
+      ? `<div class="ks">${kinds.map(t => tile(CNM[t], L.filter(c => c.t === t).length)).join('')}${tile('Estimation', cfr(courTot(), 2), cur())}</div><div class="gr">${kinds.map(card).join('')}</div><div class="tot">Total estimé <b>${cfr(courTot(), 2)} ${cur()}</b></div>`
       : '<div class="vide">La liste de courses est vide.</div>'
   }</div><footer>OpenMaltForge — estimation d’après les prix de la base</footer></div></body></html>`;
 }
@@ -1737,8 +1884,8 @@ function fillCosts() {
     tot = rows.reduce((x, r) => x + r[1], 0),
     V = +S.kv.equip.vol || 1;
   $('#costs').innerHTML =
-    rows.map(([l, v]) => `<tr><td>${l}</td><td class="pc">${e(v)} €</td></tr>`).join('') +
-    `<tr class="sum"><td>Total</td><td class="pc">${e(tot)} €</td></tr><tr><td><small>Coût au litre</small></td><td class="pc"><small>${e(tot / V)} €/L</small></td></tr>`;
+    rows.map(([l, v]) => `<tr><td>${l}</td><td class="pc">${e(v)} ${cur()}</td></tr>`).join('') +
+    `<tr class="sum"><td>Total</td><td class="pc">${e(tot)} ${cur()}</td></tr><tr><td><small>${uGal() ? 'Coût au gallon' : 'Coût au litre'}</small></td><td class="pc"><small>${e(vPV(tot / V))} ${cur()}/${vU()}</small></td></tr>`;
 }
 /* Graphiques */
 /* valeur d'un point de radar (virgule décimale, 2 décimales au plus) */
@@ -1990,7 +2137,7 @@ function tgtCursor(k, v) {
     x = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
   b.querySelector('s').style.left = x * 100 + '%';
   const lb = b.parentElement && b.parentElement.querySelector('.bl b');
-  if (lb) lb.textContent = (+v).toFixed(k === 'og' ? 3 : 1);
+  if (lb) lb.textContent = k === 'og' ? dN(v) : (+v).toFixed(1);
 }
 document.addEventListener('change', e => {
   const t = e.target;
@@ -2024,9 +2171,9 @@ document.addEventListener('pointermove', e => {
   D.t = t;
   S.kv.recipe[D.f] = t;
   const inp = document.querySelector(`input[data-r="${D.f}"]`);
-  if (inp) inp.value = t;
+  if (inp) inp.value = og ? +dV(t).toFixed(dDec()) : t;
   const lb = D.b.parentElement && D.b.parentElement.querySelector('.bl b');
-  if (lb) lb.textContent = v.toFixed(og ? 3 : 1);
+  if (lb) lb.textContent = og ? dN(v) : v.toFixed(1);
 });
 const bdragEnd = () => {
   if (!BDRAG) return;
@@ -2050,10 +2197,10 @@ const tbl = (k, title) => {
   const R = S.kv.recipe,
     hd = HD[k];
   R[k] = R[k] || [];
-  let h = `<div class="panel"><h3>${title}<button data-add="${k}">＋</button></h3><table><tr>${hd.map(x => `<th>${x}</th>`).join('')}<th></th></tr>`;
+  let h = `<div class="panel"><h3>${title}<button data-add="${k}">＋</button></h3><table><tr>${hd.map(x => `<th>${tLab(x)}</th>`).join('')}<th></th></tr>`;
   R[k].forEach((r, i) => {
     const a = `data-k="${k}" data-i="${i}"`;
-    h += `<tr><td><input class="nm rin" list="dl-${k}" ${a} data-f="n" value="${esc(r.n)}" placeholder="3 lettres min…"></td><td><input class="rin" type="number" min="0" step="${k === 'malts' ? 0.001 : k === 'hops' || k === 'ings' ? 0.1 : 1}" ${a} data-f="g" value="${k === 'malts' ? r.g / 1000 : r.g}"${PMODE[k] === 'p' ? ' readonly' : ''}></td>`;
+    h += `<tr><td><input class="nm rin" list="dl-${k}" ${a} data-f="n" value="${esc(r.n)}" placeholder="3 lettres min…"></td><td><input class="rin" type="number" min="0" step="${k === 'malts' ? 0.001 : k === 'hops' || k === 'ings' ? (uLb() ? 'any' : 0.1) : 1}" ${a} data-f="g" value="${rgFld(k, r.g)}"${PMODE[k] === 'p' ? ' readonly' : ''}></td>`;
     if (k === 'malts' || k === 'hops')
       h += `<td><input class="rin pcin" type="number" min="0" step="0.1" ${a} data-f="p" value=""${PMODE[k] !== 'p' ? ' readonly' : ''}></td>`;
     if (k === 'hops')
@@ -2081,9 +2228,9 @@ const tblMix = () => {
   }
   const row = (k, r, i) => {
     const a = `data-k="${k}" data-i="${i}"`;
-    return `<tr><td><input class="nm rin" list="dl-ings" ${a} data-f="n" value="${esc(r.n)}" placeholder="3 lettres min…"></td><td><input class="rin" type="number" min="0" step="${k === 'ings' ? 0.1 : 1}" ${a} data-f="g" value="${r.g}"></td><td class="un">${k === 'ings' ? 'g' : esc((find('conso', r.n) || {}).unite || 'unité')}</td><td class="pc" id="cs-${k}-${i}"></td><td class="xc"><button class="cart" data-cart="${k}" data-i="${i}" hidden>🛒</button><button class="x" data-del="${k}" data-i="${i}" title="Supprimer">✕</button></td></tr>`;
+    return `<tr><td><input class="nm rin" list="dl-ings" ${a} data-f="n" value="${esc(r.n)}" placeholder="3 lettres min…"></td><td><input class="rin" type="number" min="0" step="${k === 'ings' ? (uLb() ? 'any' : 0.1) : 1}" ${a} data-f="g" value="${k === 'ings' ? gFld(r.g) : r.g}"></td><td class="un">${k === 'ings' ? gU() : esc((find('conso', r.n) || {}).unite || 'unité')}</td><td class="pc" id="cs-${k}-${i}"></td><td class="xc"><button class="cart" data-cart="${k}" data-i="${i}" hidden>🛒</button><button class="x" data-del="${k}" data-i="${i}" title="Supprimer">✕</button></td></tr>`;
   };
-  return `<div class="panel"><h3>🧂 Ingrédients &amp; consommables<button data-add="ings">＋</button></h3><table><tr><th>Ingrédient / consommable</th><th>Quantité</th><th>Unité</th><th>Coût (€)</th><th></th></tr>${R.ings.map((r, i) => row('ings', r, i)).join('')}${R.conso.map((r, i) => row('conso', r, i)).join('')}<tbody id="minrows">${minRows()}</tbody><tr class="sum"><td>Total</td><td id="sum-ings"></td><td></td><td id="cost-ings"></td><td></td></tr></table><datalist id="dl-ings"></datalist></div>`;
+  return `<div class="panel"><h3>🧂 Ingrédients &amp; consommables<button data-add="ings">＋</button></h3><table><tr><th>Ingrédient / consommable</th><th>Quantité</th><th>Unité</th><th>Coût (${cur()})</th><th></th></tr>${R.ings.map((r, i) => row('ings', r, i)).join('')}${R.conso.map((r, i) => row('conso', r, i)).join('')}<tbody id="minrows">${minRows()}</tbody><tr class="sum"><td>Total</td><td id="sum-ings"></td><td></td><td id="cost-ings"></td><td></td></tr></table><datalist id="dl-ings"></datalist></div>`;
 };
 
 const CO2T = [
@@ -2107,7 +2254,7 @@ function ratioWarn(o) {
     warnSet(
       'ratio',
       over
-        ? `⚠ Ratio d’empâtage : Volume d’eau + malt (${nf(o.vgr, 1)} L) ≥ volume maxi empâtage + malt dans la cuve (${nf(cm, 1)} L) — réduire le ratio d’empâtage.`
+        ? `⚠ Ratio d’empâtage : Volume d’eau + malt (${vF(o.vgr, 1)}) ≥ volume maxi empâtage + malt dans la cuve (${vF(cm, 1)}) — réduire le ratio d’empâtage.`
         : ''
     );
   } catch (e) {}
@@ -2125,13 +2272,14 @@ function fillWater() {
       if (e) e.textContent = v;
     },
     ratio = $('#ratioro');
-  if (ratio && document.activeElement !== ratio) ratio.value = S.kv.equip.ratio;
+  if (ratio && document.activeElement !== ratio) ratio.value = eFld('ratio', S.kv.equip.ratio);
   const over = ratioWarn(o),
-    tip = `Volume d’eau + malt (${f(o.vgr, 1)} L) ≥ volume maxi empâtage + malt dans la cuve (${f(wIn('cmax'), 1)} L)`;
-  set('w-v0', f(o.v0, 2));
-  set('w-rinc', f(o.rinc, 2));
-  set('w-tot', f(o.v0 + o.rinc, 2)); /* 6.10.1 : eau d’empâtage + eau de rinçage */
-  set('w-vm', f(o.v0 + kg, 2));
+    tip = `Volume d’eau + malt (${vF(o.vgr, 1)}) ≥ volume maxi empâtage + malt dans la cuve (${vF(wIn('cmax'), 1)})`;
+  /* 6.15.2 : volumes dans l'unité choisie */
+  set('w-v0', vN(o.v0, 2));
+  set('w-rinc', vN(o.rinc, 2));
+  set('w-tot', vN(o.v0 + o.rinc, 2)); /* 6.10.1 : eau d’empâtage + eau de rinçage */
+  set('w-vm', vN(o.v0 + kg, 2));
   [
     ['w-al', over],
     ['ratio-al', over]
@@ -2148,10 +2296,10 @@ function fillWater() {
     res = co2res(T),
     vol = res + sg / 4,
     Vb = o.vbot;
-  set('r-res', f(res, 2));
-  set('r-vol', f(vol, 2));
-  set('r-vb', f(Vb, 1));
-  set('r-tot', f(sg * Vb, 0) + ' g');
+  set('r-res', coN(res));
+  set('r-vol', coN(vol));
+  set('r-vb', vN(Vb, 1));
+  set('r-tot', gF(sg * Vb, 0));
 }
 function conception0() {
   const R = S.kv.recipe;
@@ -2163,20 +2311,20 @@ function conception0() {
   });
   main.innerHTML = `<div class="top"><label>Recette<input data-r="name" value="${esc(R.name)}" style="width:220px"></label>
 <label>Style<span class="fselr"><select data-r="style" class="ssel" hidden>${S.styles.some(s => s.name === R.style) ? '' : `<option selected>${hh(R.style)}</option>`}${S.styles.map(s => `<option${s.name === R.style ? ' selected' : ''}>${hh(s.name)}</option>`).join('')}</select><input class="sin" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" value="${esc(R.style || '')}" placeholder="Choisir ou saisir un style…" title="Liste déroulante ou saisie avec autocomplétion (3 lettres min.)"></span></label>
-<label>Volume à embouteiller (L)<input type="number" min="1" step="1" data-e="vol" value="${S.kv.equip.vol}"></label>
-<label>Ratio d’empâtage (L/kg)<span class="rin2"><input type="number" min="0" step="0.1" data-e="ratio" id="ratioro" value="${S.kv.equip.ratio}"><span class="al" id="ratio-al" style="display:none">⚠</span></span></label>
+<label>${tLab('Volume à embouteiller (L)')}<input type="number" min="0" step="${uGal() ? 'any' : '1'}" data-e="vol" value="${eFld('vol', S.kv.equip.vol)}"></label>
+<label>${tLab('Ratio d’empâtage (L/kg)')}<span class="rin2"><input type="number" min="0" step="${uGal() ? 'any' : '0.1'}" data-e="ratio" id="ratioro" value="${eFld('ratio', S.kv.equip.ratio)}"><span class="al" id="ratio-al" style="display:none">⚠</span></span></label>
 <label>Date de brassage<input type="date" data-r="date" value="${R.date || ''}"></label><label>Date d’embouteillage<input type="date" data-r="embou" min="${R.date || ''}" value="${R.embou || ''}"></label>
-<div class="tgt"><label>DI cible<input type="number" step="0.001" data-r="ogT" value="${R.ogT ?? ''}"></label><label>IBU cible<input type="number" step="1" data-r="ibuT" value="${R.ibuT ?? ''}"></label><button class="go" id="calc" title="Calculer : ajuste les malts à la DI cible et les houblons à l’IBU cible" aria-label="Calculer">${ic('calc')}</button></div><span class="rt"><button id="newrec">＋ Nouvelle recette</button></span></div>
+<div class="tgt"><label>DI cible${uPlato() ? ' (°P)' : ''}<input type="number" step="${uPlato() ? '0.1' : '0.001'}" data-r="ogT" value="${R.ogT === '' || R.ogT == null || isNaN(R.ogT) ? (R.ogT ?? '') : +dV(R.ogT).toFixed(dDec())}"></label><label>IBU cible<input type="number" step="1" data-r="ibuT" value="${R.ibuT ?? ''}"></label><button class="go" id="calc" title="Calculer : ajuste les malts à la DI cible et les houblons à l’IBU cible" aria-label="Calculer">${ic('calc')}</button></div><span class="rt"><button id="newrec">＋ Nouvelle recette</button></span></div>
 <div class="radars" id="radars"></div>
 <div class="grid"><div class="col">${tbl('malts', '🌾 Malts')}${tbl('hops', '🌿 Houblons')}${tbl('yeasts', '🧫 Levures')}${mineralPanel()}${tblMix()}<div id="courses">${coursesBox()}</div>${orgPanel()}</div>
 <div class="col"><div class="panel"><h3>Bilan de la recette</h3><div id="bilan"></div></div>${mashPanel()}<div class="panel"><h3>Quantités d’eau</h3><table id="wtab" class="kv"><tr><td>Eau d’empâtage <span class="al" id="w-al" style="display:none">⚠</span></td><td class="pc" id="w-v0"></td></tr>
 <tr><td>Eau de rinçage</td><td class="pc" id="w-rinc"></td></tr>
 <tr class="sum"><td>Empâtage + rinçage</td><td class="pc" id="w-tot"></td></tr>
 <tr><td colspan="2" id="w-warn" style="color:#ffb4b4"></td></tr></table></div><div class="panel"><h3>Resucrage & CO₂</h3><table id="rtab" class="kv"><tr><td>Sucre de resucrage (g/L)</td><td><input type="number" min="0" step="0.1" data-r="sucre" value="${R.sucre ?? ''}"></td></tr>
-<tr><td>Température de la bière (°C)</td><td><input type="number" min="10" max="30" step="0.5" data-r="tcarbo" value="${R.tcarbo ?? ''}" placeholder="20"></td></tr>
-<tr><td>CO₂ résiduel à cette température (vol)</td><td class="pc" id="r-res"></td></tr>
-<tr class="sum"><td>CO₂ après refermentation (vol)</td><td class="pc" id="r-vol"></td></tr>
-<tr><td>Volume resucré / embouteillé (L)</td><td class="pc" id="r-vb"></td></tr>
+<tr><td>Température de la bière (${tU()})</td><td><input type="number" min="${tFld(10)}" max="${tFld(30)}" step="0.5" data-r="tcarbo" value="${tFld(R.tcarbo)}" placeholder="${tFld(20)}"></td></tr>
+<tr><td>CO₂ résiduel à cette température (${coU()})</td><td class="pc" id="r-res"></td></tr>
+<tr class="sum"><td>CO₂ après refermentation (${coU()})</td><td class="pc" id="r-vol"></td></tr>
+<tr><td>${tLab('Volume resucré / embouteillé (L)')}</td><td class="pc" id="r-vb"></td></tr>
 <tr class="sum"><td>Quantité totale de sucre pour l’embouteillage</td><td class="pc" id="r-tot"></td></tr></table></div><div class="panel"><h3>Récapitulatif des coûts</h3><table id="costs" class="kv"></table></div></div></div>`;
   refresh();
   updOrg();
@@ -2195,6 +2343,8 @@ const ORGS = {
     mou: ['Aucune', 'Fine et persistante', 'Dense', 'Éphémère'],
     car: ['Plate', 'Faible', 'Moyenne', 'Forte', 'Très forte']
   },
+  /* 6.15.0 : DI / DF mesurées (SG en base) affichées dans l'unité choisie */
+  oDens = v => (v === '' || v == null || isNaN(parseFloat(v)) ? (v ?? '') : +dV(parseFloat(v)).toFixed(dDec())),
   ORGL = { rob: 'Robe', lim: 'Limpidité', mou: 'Mousse', car: 'Carbonatation' };
 function orgPanel() {
   const R = S.kv.recipe,
@@ -2202,7 +2352,7 @@ function orgPanel() {
     sel = k =>
       `<label>${ORGL[k]}<select data-o="${k}"><option value=""></option>${ORGS[k].map(x => `<option${O[k] === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>`;
   return `<div class="panel" id="orga"${R.embou ? '' : ' hidden'}><h3>🍺 Analyse organoleptique du brassin<span id="o-tot" class="otot"></span></h3>
-<div class="eq orgq"><label>Date de dégustation<input type="date" data-o="ddeg" value="${esc(O.ddeg || '')}"></label><label>DI mesurée<input type="number" step="0.001" min="1" data-o="di" value="${esc(O.di ?? '')}" placeholder="1.050"></label><label>DF mesurée<input type="number" step="0.001" min="0.99" data-o="df" value="${esc(O.df ?? '')}" placeholder="1.010"></label><label>ABV réel (%)<span class="pc" id="o-abv" style="padding:4px 0">–</span></label>${['rob', 'lim', 'mou', 'car'].map(sel).join('')}</div>
+<div class="eq orgq"><label>Date de dégustation<input type="date" data-o="ddeg" value="${esc(O.ddeg || '')}"></label><label>DI mesurée${uPlato() ? ' (°P)' : ''}<input type="number" step="${uPlato() ? '0.1' : '0.001'}"${uPlato() ? '' : ' min="1"'} data-o="di" value="${esc(oDens(O.di))}" placeholder="${uPlato() ? '12.4' : '1.050'}"></label><label>DF mesurée${uPlato() ? ' (°P)' : ''}<input type="number" step="${uPlato() ? '0.1' : '0.001'}"${uPlato() ? '' : ' min="0.99"'} data-o="df" value="${esc(oDens(O.df))}" placeholder="${uPlato() ? '2.6' : '1.010'}"></label><label>ABV réel (%)<span class="pc" id="o-abv" style="padding:4px 0">–</span></label>${['rob', 'lim', 'mou', 'car'].map(sel).join('')}</div>
 <div class="ogrid">${ORG.map(([k, l, m, h]) => `<div class="ob"><div class="oh"><b>${l}</b><span><input type="number" min="0" max="${m}" step="0.5" data-o="s_${k}" value="${esc(O['s_' + k] ?? '')}"> / ${m}</span></div><textarea data-o="t_${k}" rows="4" placeholder="${esc(h)}">${hh(O['t_' + k] || '')}</textarea></div>`).join('')}</div></div>`;
 }
 function updOrg() {
@@ -2296,13 +2446,13 @@ const minRows = () =>
   minCost()
     .r.map(
       x =>
-        `<tr class="mr"><td><input class="nm rin" readonly tabindex="-1" value="${esc(MCO[x.k])} — auto"></td><td><input class="rin" type="number" readonly tabindex="-1" value="${x.g.toFixed(2)}"></td><td class="un">g</td><td class="pc">${nf(x.c, 2)}</td><td></td></tr>`
+        `<tr class="mr"><td><input class="nm rin" readonly tabindex="-1" value="${esc(MCO[x.k])} — auto"></td><td><input class="rin" type="number" readonly tabindex="-1" value="${gV(x.g).toFixed(uLb() ? 3 : 2)}"></td><td class="un">${gU()}</td><td class="pc">${nf(x.c, 2)}</td><td></td></tr>`
     )
     .join('');
 function mineralPanel() {
   const R = S.kv.recipe,
     W = R.water;
-  let h = `<div class="panel" id="wmin"><h3>💧 Eau & minéraux<button data-wadd="1">＋</button></h3><div class="scr"><table class="wm"><tr><th>Eau</th><th>Litres</th><th>%</th>${IONS.map(k => `<th>${EIL[k]}</th>`).join('')}<th></th></tr>`;
+  let h = `<div class="panel" id="wmin"><h3>💧 Eau & minéraux<button data-wadd="1">＋</button></h3><div class="scr"><table class="wm"><tr><th>Eau</th><th>${uGal() ? 'Gallons' : 'Litres'}</th><th>%</th>${IONS.map(k => `<th>${EIL[k]}</th>`).join('')}<th></th></tr>`;
   W.forEach((x, i) => {
     h += `<tr><td><input class="nm rin" list="dl-eaux" data-wi="${i}" data-wf="n" value="${esc(x.n)}" placeholder="3 lettres min…"></td><td><input class="rin" type="number" min="0" step="0.1" data-wi="${i}" data-wf="l" value=""${WMODE === 'p' ? ' readonly' : ''}></td><td><input class="rin" type="number" min="0" step="0.1" data-wi="${i}" data-wf="p" value="${esc(x.p ?? 0)}"${WMODE === 'g' ? ' readonly' : ''}></td>${IONS.map(k => `<td class="pc" id="wv-${i}-${k}"></td>`).join('')}<td class="xc"><button class="cart" tabindex="-1" aria-hidden="true" hidden>🛒</button><button class="x" data-wdel="${i}" title="Supprimer">✕</button></td></tr>`;
   });
@@ -2327,7 +2477,7 @@ function fillMin() {
     if (!x) return;
     const l = el.dataset.wf === 'l';
     el.readOnly = l ? WMODE === 'p' : WMODE === 'g';
-    if (document.activeElement !== el) el.value = +(+(l ? x.l : x.p) || 0).toFixed(l ? 2 : 1);
+    if (document.activeElement !== el) el.value = +(l ? vV(+x.l || 0) : +x.p || 0).toFixed(l ? (uGal() ? 3 : 2) : 1);
   });
   const T = minTot(),
     st = find('styles', R.style) || {};
@@ -2347,10 +2497,10 @@ function fillMin() {
         const n = c.querySelector('input');
         if (n)
           n.dataset.tip = d
-            ? `Apport = ${nf(+d[k] || 0, 2)} mg/L (valeur de « ${x.n} ») × ${nf(+x.l || 0, 2)} L ÷ ${nf(
+            ? `Apport = ${nf(+d[k] || 0, 2)} mg/L (valeur de « ${x.n} ») × ${vF(+x.l || 0, 2)} ÷ ${vF(
                 W.reduce((a, y) => a + (+y.l || 0), 0),
                 2
-              )} L (part de cette eau dans le total des litres).`
+              )} (part de cette eau dans le total des litres).`
             : '';
       }
     });
@@ -2358,7 +2508,7 @@ function fillMin() {
   const sl = W.reduce((a, y) => a + (+y.l || 0), 0),
     sp = $('#wsp'),
     sll = $('#wsl');
-  if (sll) sll.textContent = nf(sl, 2);
+  if (sll) sll.textContent = vN(sl, 2);
   if (sp) sp.textContent = nf(ps, 1) + ' %';
   IONS.forEach(k => {
     const c = $('#ws-' + k);
@@ -2369,7 +2519,7 @@ function fillMin() {
     const ok = W.length && Math.abs(sl - Tn) <= 0.05;
     ck.className = 'wchk ' + (ok ? 'okc' : 'bad');
     ck.textContent =
-      !W.length || ok ? '' : `⚠ Total des litres (${nf(sl, 2)} L) ≠ quantité totale d’eau nécessaire (${nf(Tn, 2)} L).`;
+      !W.length || ok ? '' : `⚠ Total des litres (${vF(sl, 2)}) ≠ quantité totale d’eau nécessaire (${vF(Tn, 2)}).`;
   }
   IONS.forEach(k => {
     const t = $('#wt-' + k),
@@ -2431,9 +2581,10 @@ function refresh() {
       k === 'conso'
         ? ''
         : k === 'malts'
-          ? (t / 1000).toFixed(3) + ' kg'
-          : t.toFixed(k === 'hops' || k === 'ings' ? 1 : 0) +
-            (k === 'yeasts' ? ' sachet(s)' : k === 'conso' ? '' : ' g');
+          ? kV(t / 1000).toFixed(3) + ' ' + kU()
+          : k === 'hops' || k === 'ings'
+            ? gV(t).toFixed(uLb() ? 2 : 1) + ' ' + gU()
+            : t.toFixed(0) + (k === 'yeasts' ? ' sachet(s)' : '');
   });
   ['malts', 'hops'].forEach(k => {
     const P = pcv(k);
@@ -2475,7 +2626,7 @@ function refresh() {
     bilanRows(R, c)
       .map(
         ([l, v, a, b, d, k]) =>
-          `<div class="bi"><div class="bl"><span>${l}</span><b>${v.toFixed(d)}</b></div>${bar(v, a, b, k)}<small>attendu : ${a == null || isNaN(a) ? '-' : +(+a).toFixed(3) + '–' + +(+b).toFixed(3)}</small></div>`
+          `<div class="bi"><div class="bl"><span>${l}</span><b>${d === 3 ? dF(v) : v.toFixed(d)}</b></div>${bar(v, a, b, k)}<small>attendu : ${a == null || isNaN(a) ? '-' : d === 3 ? +dV(a).toFixed(dDec()) + '–' + +dV(b).toFixed(dDec()) + (uPlato() ? ' °P' : '') : +(+a).toFixed(3) + '–' + +(+b).toFixed(3)}</small></div>`
       )
       .join('') + colorBar(c.ebc);
   fillCosts();
@@ -2580,11 +2731,16 @@ const SL = [
     ['fg', 'FG', 3],
     ['abv', 'ABV %', 1]
   ],
-  nv = (v, d) => (v === '' || v == null || isNaN(v) ? '-' : +(+v).toFixed(d)),
-  rg = (o, k, d) =>
+  nv = (v, d) => (v === '' || v == null || isNaN(v) ? '-' : +(+v).toFixed(d));
+/* 6.15.0 : colonnes SRM / OG / FG des styles dans l'unité choisie (couleur, densité) : libellé, valeur, décimales */
+const svL = (k, l) => (k === 'srm' ? UN('col') : (k === 'og' || k === 'fg') && uPlato() ? l + ' (°P)' : l),
+  svV = (k, v) =>
+    v === '' || v == null || isNaN(v) ? v : k === 'srm' ? cSrmV(+v) : k === 'og' || k === 'fg' ? dV(+v) : v,
+  svD = (k, d) => (k === 'srm' ? cDec() : k === 'og' || k === 'fg' ? dDec() : d),
+  svR = (o, k, d) =>
     o[k + '_min'] === '' || o[k + '_min'] == null || isNaN(o[k + '_min'])
       ? '-'
-      : +(+o[k + '_min']).toFixed(d) + ' – ' + +(+o[k + '_max']).toFixed(d);
+      : +(+svV(k, o[k + '_min'])).toFixed(svD(k, d)) + ' – ' + +(+svV(k, o[k + '_max'])).toFixed(svD(k, d));
 const SRMC = [
   [0, '#FFE699'],
   [2, '#FFD878'],
@@ -2605,7 +2761,7 @@ function colorBar(ebc) {
   const mx = 40,
     srm = Math.max(0, Math.min(mx, (+ebc || 0) / 1.97)),
     gr = SRMC.map(([v, c]) => c + ' ' + ((v / mx) * 100).toFixed(1) + '%').join(',');
-  return `<div class="bi cbar"><div class="bl"><span>Couleur de la bière</span><b>${(+ebc || 0).toFixed(0)} EBC · ${srm.toFixed(1)} SRM</b></div><div class="cb" style="background:linear-gradient(90deg,${gr})"><i style="left:${((srm / mx) * 100).toFixed(1)}%"></i></div><div class="cs"><span>0</span><span>20</span><span>40</span><span>60</span><span>80 EBC</span></div></div>`;
+  return `<div class="bi cbar"><div class="bl"><span>Couleur de la bière</span><b>${cF(+ebc || 0)}</b></div><div class="cb" style="background:linear-gradient(90deg,${gr})"><i style="left:${((srm / mx) * 100).toFixed(1)}%"></i></div><div class="cs">${uSrm() ? '<span>0</span><span>10</span><span>20</span><span>30</span><span>40 SRM</span>' : '<span>0</span><span>20</span><span>40</span><span>60</span><span>80 EBC</span>'}</div></div>`;
 }
 let SSEL = 0;
 function stylesScreen() {
@@ -2615,9 +2771,9 @@ function stylesScreen() {
       return hh(v.length > 45 ? v.slice(0, 45) + '…' : v);
     },
     row = (o, i) =>
-      `<tr data-ss="${i}"${i === SSEL ? ' class="sel"' : ''}><td title="${esc(o.name)}">${hh(o.name)}</td>${SL.map(([k]) => `<td title="${esc(o[k])}">${cut(o[k])}</td>`).join('')}${SV.map(([k, l, d]) => ['min', 'max'].map(m => `<td>${nv(o[k + '_' + m], d)}</td>`).join('')).join('')}<td title="${esc(o.commercial_examples)}">${cut(o.commercial_examples)}</td>${IONR.map(k => ['min', 'max'].map(m => `<td>${nv(o[k + '_' + m], k === 'so4cl' ? 2 : 0)}</td>`).join('')).join('')}<td class="act"><button class="x" data-sdel="${i}" title="Supprimer ce style">✕</button></td></tr>`;
+      `<tr data-ss="${i}"${i === SSEL ? ' class="sel"' : ''}><td title="${esc(o.name)}">${hh(o.name)}</td>${SL.map(([k]) => `<td title="${esc(o[k])}">${cut(o[k])}</td>`).join('')}${SV.map(([k, l, d]) => ['min', 'max'].map(m => `<td>${nv(svV(k, o[k + '_' + m]), svD(k, d))}</td>`).join('')).join('')}<td title="${esc(o.commercial_examples)}">${cut(o.commercial_examples)}</td>${IONR.map(k => ['min', 'max'].map(m => `<td>${nv(o[k + '_' + m], k === 'so4cl' ? 2 : 0)}</td>`).join('')).join('')}<td class="act"><button class="x" data-sdel="${i}" title="Supprimer ce style">✕</button></td></tr>`;
   main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>Styles BJCP 2021 (${S.styles.length}) <button id="sadd">＋ Style</button><button id="sexp">Exporter CSV</button></h3>
-<div class="sty"><div class="scr stl"><table class="db">${fltRow('styles', ['name', ...SL.map(x => x[0]), ...SV.flatMap(x => [x[0] + '_min', x[0] + '_max']), 'commercial_examples', ...IONR.flatMap(k => [k + '_min', k + '_max'])], ['name', 'commercial_examples'])}<tr class="hd"><th class="srt" data-sort="name">Style${arrow('styles', 'name')}</th>${SL.map(([k, l]) => `<th class="srt" data-sort="${k}">${l}${arrow('styles', k)}</th>`).join('')}${SV.map(([k, l]) => ['min', 'max'].map(m => `<th class="srt" data-sort="${k}_${m}">${l.replace(' %', '')} ${m === 'min' ? 'mini' : 'maxi'}${arrow('styles', k + '_' + m)}</th>`).join('')).join('')}<th class="srt" data-sort="commercial_examples">Commercial Examples${arrow('styles', 'commercial_examples')}</th>${IONR.map(k => ['min', 'max'].map(m => `<th class="srt" data-sort="${k}_${m}">${EIL[k]} ${m === 'min' ? 'mini' : 'maxi'}${arrow('styles', k + '_' + m)}</th>`).join('')).join('')}<th></th></tr>${S.styles.map(row).join('')}</table></div></div></div>`;
+<div class="sty"><div class="scr stl"><table class="db">${fltRow('styles', ['name', ...SL.map(x => x[0]), ...SV.flatMap(x => [x[0] + '_min', x[0] + '_max']), 'commercial_examples', ...IONR.flatMap(k => [k + '_min', k + '_max'])], ['name', 'commercial_examples'])}<tr class="hd"><th class="srt" data-sort="name">Style${arrow('styles', 'name')}</th>${SL.map(([k, l]) => `<th class="srt" data-sort="${k}">${l}${arrow('styles', k)}</th>`).join('')}${SV.map(([k, l]) => ['min', 'max'].map(m => `<th class="srt" data-sort="${k}_${m}">${svL(k, l).replace(' %', '')} ${m === 'min' ? 'mini' : 'maxi'}${arrow('styles', k + '_' + m)}</th>`).join('')).join('')}<th class="srt" data-sort="commercial_examples">Commercial Examples${arrow('styles', 'commercial_examples')}</th>${IONR.map(k => ['min', 'max'].map(m => `<th class="srt" data-sort="${k}_${m}">${EIL[k]} ${m === 'min' ? 'mini' : 'maxi'}${arrow('styles', k + '_' + m)}</th>`).join('')).join('')}<th></th></tr>${S.styles.map(row).join('')}</table></div></div></div>`;
   fltApply('styles');
   main.onclick = async e => {
     const b = e.target.closest('[data-sdel]'),
@@ -2800,6 +2956,9 @@ const FNUMTIP =
     'Filtre numérique : 3 ou =3, <3, >4, <=3, >=4, !=3, [2;4] (bornes incluses), ]2;4[ (exclues), ]2;4], [2;4[, 2;4 (égal à 2 ou 4)',
   /* 6.14.22 : colonnes de nombres de la Bibliothèque → décimales affichées */
   BIBNUM = { og: 3, fg: 3, ibu: 1, ebc: 0, abv: 1 };
+/* 6.15.0 : valeur et décimales d'une colonne de nombres de la Bibliothèque dans l'unité choisie (filtres) */
+const bibV = (c, v) => (c === 'og' || c === 'fg' ? dV(v) : c === 'ebc' ? cV(v) : +v),
+  bibDec = c => (c === 'og' || c === 'fg' ? dDec() : c === 'ebc' ? cDec() : BIBNUM[c]);
 const isNum = x => x !== '' && x !== null && x !== undefined && !isNaN(fnum(x));
 function fltApply(t) {
   const act = Object.entries(FLT[t] || {}).filter(([, v]) => v !== ''),
@@ -2814,7 +2973,7 @@ function fltApply(t) {
           if (c === 'stock' && /^[01]$/.test(v.trim())) return (+o.stock > 0) === (v.trim() === '1');
           const f = numFilter(v);
           /* filtre numérique : seulement sur une colonne numérique (sinon texte) ; cellule vide = écartée */
-          if (f && arr.some(x => isNum(x[c]))) return isNum(o[c]) && f(fnum(o[c]));
+          if (f && arr.some(x => isNum(x[c]))) return isNum(o[c]) && f(fnum(ucOut(t, c, o[c])));
           return nrm(o[c]).includes(nrm(v));
         });
     tr.style.display = ok ? '' : 'none';
@@ -2909,6 +3068,78 @@ function rvBlock(t) {
 /* valeur affichée d'une cellule : en lecture seule, les textes (hors nom) sont traduits (type d'eau, usage, unité…) ;
    la ligne en cours de modification garde la valeur brute, seule enregistrée */
 const dbShow = (o, c, ro) => (ro && c !== 'name' && typeof o[c] === 'string' ? tx(o[c]) : o[c]);
+/* 6.15.0 : colonnes des bases qui suivent l'unité choisie (la base garde EBC pour les malts, SRM / SG pour les styles) */
+const UCOL = (t, c) =>
+    t === 'malts' && c === 'ebc'
+      ? 'ebc'
+      : t === 'styles' && /^srm_/.test(c)
+        ? 'srm'
+        : t === 'styles' && /^(og|fg)_/.test(c)
+          ? 'sg'
+          : t === 'yeasts' && /^t_m(in|ax)$/.test(c)
+            ? 'temp'
+            : t === 'eaux' && c === 'stock'
+              ? 'vol'
+              : t === 'eaux' && c === 'prix_l'
+                ? 'pvol'
+                : /* 6.15.3 : poids (malts en kg, houblons / ingrédients en g ; prix au kg / au g) */
+                  t === 'malts' && c === 'stock'
+                  ? 'kg'
+                  : (t === 'hops' || t === 'ings') && c === 'stock'
+                    ? 'g'
+                    : c === 'prix_kg'
+                      ? 'pkg'
+                      : c === 'prix_g' && (t === 'hops' || t === 'ings')
+                        ? 'pg'
+                        : '',
+  /* valeur de la base → nombre dans l'unité choisie */
+  ucNum = (t, c, n) => {
+    const k = UCOL(t, c);
+    return k === 'ebc'
+      ? cV(n)
+      : k === 'srm'
+        ? cSrmV(n)
+        : k === 'sg'
+          ? dV(n)
+          : k === 'temp'
+            ? tV(n)
+            : k === 'vol'
+              ? vV(n)
+              : k === 'pvol'
+                ? vPV(n)
+                : k === 'kg'
+                  ? kV(n)
+                  : k === 'g'
+                    ? gV(n)
+                    : k === 'pkg'
+                      ? pkV(n)
+                      : k === 'pg'
+                        ? pgV(n)
+                        : n;
+  },
+  /* valeur affichée dans un champ (non convertie si l'unité est celle de la base) */
+  ucOut = (t, c, v) => {
+    const k = UCOL(t, c);
+    if (!k || !isNum(v)) return v;
+    if (
+      (k === 'ebc' && !uSrm()) ||
+      (k === 'srm' && uSrm()) ||
+      (k === 'sg' && !uPlato()) ||
+      (k === 'temp' && !uF()) ||
+      ((k === 'vol' || k === 'pvol') && !uGal()) ||
+      (/^p?k?g$/.test(k) && !uLb())
+    )
+      return v;
+    return +ucNum(t, c, fnum(v)).toFixed(
+      k === 'sg' ? dDec() : k === 'temp' ? 1 : k === 'vol' || k === 'pvol' || /^p?k?g$/.test(k) ? 3 : cDec()
+    );
+  },
+  /* valeur saisie dans l'unité choisie → unité de la base */
+  ucIn = (t, c, v) => {
+    const k = UCOL(t, c);
+    if (!k || typeof v !== 'number') return v;
+    return k === 'ebc' ? cIn(v) : k === 'srm' ? cSrmIn(v) : k === 'temp' ? tIn(v) : k === 'vol' ? vIn(v) : k === 'pvol' ? vPIn(v) : k === 'kg' ? kIn(v) : k === 'g' ? gIn(v) : k === 'pkg' ? pkIn(v) : k === 'pg' ? pgIn(v) : dIn(v);
+  };
 function dbRows(t, ed) {
   const cols = COLS[t],
     ro = true,
@@ -2922,7 +3153,7 @@ function dbRows(t, ed) {
   return S[t]
     .map(
       (o, i) =>
-        `<tr data-ri="${i}">${cols.map(c => `<td><input${calc(c) ? ' class="calc"' : ''} data-t="${t}" data-i="${i}" data-c="${c}" value="${esc(dbShow(o, c, i !== ed))}"${calc(c) || (ro && i !== ed) ? ' readonly' : ''}${mw[c] || ''}></td>`).join('')}<td class="act">${ro ? `<button data-ed="${i}" class="${i === ed ? '' : 'pen'}" title="Modifier">${i === ed ? 'OK' : '✎'}</button>` : ''}<button class="dup" data-dup="${i}" title="Dupliquer">⧉</button><button class="cart" data-cartd="${t}" data-i="${i}" hidden>🛒</button>${o.sys ? '' : `<button class="x" data-dr="${i}" title="Supprimer">✕</button>`}</td></tr>`
+        `<tr data-ri="${i}">${cols.map(c => `<td><input${calc(c) ? ' class="calc"' : ''} data-t="${t}" data-i="${i}" data-c="${c}" value="${esc(ucOut(t, c, dbShow(o, c, i !== ed)))}"${calc(c) || (ro && i !== ed) ? ' readonly' : ''}${mw[c] || ''}></td>`).join('')}<td class="act">${ro ? `<button data-ed="${i}" class="${i === ed ? '' : 'pen'}" title="Modifier">${i === ed ? 'OK' : '✎'}</button>` : ''}<button class="dup" data-dup="${i}" title="Dupliquer">⧉</button><button class="cart" data-cartd="${t}" data-i="${i}" hidden>🛒</button>${o.sys ? '' : `<button class="x" data-dr="${i}" title="Supprimer">✕</button>`}</td></tr>`
     )
     .join('');
 }
@@ -3003,7 +3234,7 @@ function dbScreen(t, ed = -1) {
     calc = c => t === 'malts' && (c === 'ppg' || c === 'b46'),
     fmt = csv ? 'CSV' : 'JSON';
   main.innerHTML = `<div class="panel" style="margin:10px 12px">${RK[t] ? rvBlock(t) : ''}<h3>${TITLES[t]} (${S[t].length}) ${['malts', 'hops', 'yeasts'].includes(t) ? '<small>notes aromatiques : échelle 0 à 5</small>' : ''}<button id="exj">Exporter ${fmt}</button><button id="csvp" title="Coller des données au format CSV dans une zone de texte">📋 Coller CSV</button><button id="clr" class="dng">Tout effacer</button></h3>
-<div class="scr"><table class="db">${fltRow(t, cols, TXT)}<tr class="hd">${cols.map(c => `<th class="srt" data-sort="${c}">${{ prix_g: 'prix/g', prix_kg: 'prix/kg', prix_sachet: 'prix/sachet', prix_l: 'prix/L', unite: 'unité', prix: 'prix (€)', stock: 'stock ' + STU[t] }[c] || (c === 'name' ? 'nom' : HFR[c] || (t === 'eaux' && EIL[c])) || c.replace(/_/g, ' ')}${arrow(t, c)}</th>`).join('')}<th class="addc"><button id="add" title="Ajouter une ligne">＋</button></th></tr>${dbRows(t, ed)}</table></div><div class="pager noprint" id="pager"></div></div>`;
+<div class="scr"><table class="db">${fltRow(t, cols, TXT)}<tr class="hd">${cols.map(c => `<th class="srt" data-sort="${c}">${{ prix_g: t === 'hops' || t === 'ings' ? 'prix/' + gU() : 'prix/g', prix_kg: 'prix/' + kU(), prix_sachet: 'prix/sachet', prix_l: uGal() ? 'prix/gal' : 'prix/L', unite: 'unité', prix: 'prix (' + cur() + ')', stock: 'stock ' + tLab(STU[t]), ebc: uSrm() ? 'srm' : 'ebc', ...(uF() ? { t_min: 't min (°F)', t_max: 't max (°F)' } : {}) }[c] || (c === 'name' ? 'nom' : HFR[c] || (t === 'eaux' && EIL[c])) || c.replace(/_/g, ' ')}${arrow(t, c)}</th>`).join('')}<th class="addc"><button id="add" title="Ajouter une ligne">＋</button></th></tr>${dbRows(t, ed)}</table></div><div class="pager noprint" id="pager"></div></div>`;
   fltApply(t);
   updCart();
   drawRv(t);
@@ -3173,7 +3404,7 @@ function updParams() {
     $('#ec' + i).textContent = e(c);
   });
   $('#te-k').textContent = e(tk) + ' kWh';
-  $('#tot-elec').textContent = e(tc) + ' €';
+  $('#tot-elec').textContent = e(tc) + ' ' + cur();
   updProc();
   updWater();
 }
@@ -3186,7 +3417,7 @@ function params() {
   main.innerHTML =
     `<div class="pg">` +
     main.innerHTML +
-    `<div class="col2">${procPanel()}${coefPanel()}${reglagesPanel()}${unitsPanel()}${logoPanel()}</div><div class="col2">${waterPanel()}<div class="panel"><h3>Besoins en électricité<button data-al="elec">＋</button></h3><table><tr><th>Désignation</th><th>Puissance (W)</th><th>Durée (min)</th><th>kWh</th><th>Coût (€)</th><th></th></tr>${elecSync()
+    `<div class="col2">${procPanel()}${coefPanel()}${reglagesPanel()}${unitsPanel()}${logoPanel()}</div><div class="col2">${waterPanel()}<div class="panel"><h3>Besoins en électricité<button data-al="elec">＋</button></h3><table><tr><th>Désignation</th><th>Puissance (W)</th><th>Durée (min)</th><th>kWh</th><th>Coût (${cur()})</th><th></th></tr>${elecSync()
       .map(({ i, line }) => {
         const l = S.elec[i];
         return `<tr class="ea" data-ek="${line.kind}"><td><input class="nm" readonly tabindex="-1" value="${esc(tx(l.name))}"></td>${L('elec', i, 'w', l.w)}<td><input type="number" readonly tabindex="-1" id="em${i}"></td><td class="pc" id="pk${i}"></td><td class="pc" id="ec${i}"></td><td></td></tr>`;
@@ -3673,9 +3904,9 @@ function procPanel() {
     sum = (id, t, s) =>
       `<tr class="sum"><td><b>${t}</b> <small>${s}</small></td><td></td><td></td>${ro('pv-' + id)}${ro('pd-' + id)}<td></td></tr>`,
     tab = (ph, p) =>
-      `<table class="ptab" data-phase="${p}"><colgroup><col><col class="cn"><col class="cn"><col class="cn"><col class="cn"><col class="ca"></colgroup><tr class="phr"><th colspan="5" class="ph"><input readonly class="phn" data-phn="${p}" placeholder="Nom de la phase" value="${esc(tx(ph.n || ''))}"></th><td class="pact"><button class="x" data-phm="${p}:-1" title="Monter la phase"${p ? '' : ' disabled'}>▲</button><button class="x" data-phm="${p}:1" title="Descendre la phase"${p < n - 1 ? '' : ' disabled'}>▼</button><button class="x" data-ped="1" title="Renommer la phase">✎</button><button class="x" data-pdel="${p}" title="Supprimer la phase">✕</button></td></tr><tr><th>Étape</th><th>Pertes (L)</th><th>Ajouts (L)</th><th>Volume (L)</th><th>Densité</th><th class="pact"><button class="x padd" data-padd="${p}" title="Ajouter une étape à cette phase">＋</button></th></tr>${ph.rows.map((r, i) => row(p, r, i)).join('')}${p === dp ? sum('di', 'DI', '(densité initiale visée — écran Conception)') : ''}${p === n - 1 ? sum('df', 'DF', '(densité finale : après refermentation en bouteilles)') : ''}</table>`;
+      `<table class="ptab" data-phase="${p}"><colgroup><col><col class="cn"><col class="cn"><col class="cn"><col class="cn"><col class="ca"></colgroup><tr class="phr"><th colspan="5" class="ph"><input readonly class="phn" data-phn="${p}" placeholder="Nom de la phase" value="${esc(tx(ph.n || ''))}"></th><td class="pact"><button class="x" data-phm="${p}:-1" title="Monter la phase"${p ? '' : ' disabled'}>▲</button><button class="x" data-phm="${p}:1" title="Descendre la phase"${p < n - 1 ? '' : ' disabled'}>▼</button><button class="x" data-ped="1" title="Renommer la phase">✎</button><button class="x" data-pdel="${p}" title="Supprimer la phase">✕</button></td></tr><tr><th>Étape</th><th>${tLab('Pertes (L)')}</th><th>${tLab('Ajouts (L)')}</th><th>${tLab('Volume (L)')}</th><th>Densité</th><th class="pact"><button class="x padd" data-padd="${p}" title="Ajouter une étape à cette phase">＋</button></th></tr>${ph.rows.map((r, i) => row(p, r, i)).join('')}${p === dp ? sum('di', 'DI', '(densité initiale visée — écran Conception)') : ''}${p === n - 1 ? sum('df', 'DF', '(densité finale : après refermentation en bouteilles)') : ''}</table>`;
   const vt = (([h, r]) =>
-    `<table class="wt"><tr><th colspan="2">${h}</th></tr>${r.map(([k, l, d], i) => `<tr><td>${l}</td><td><input readonly class="wr ro" id="wo-${h[0]}${i}"></td></tr>`).join('')}<tr><td>Température initiale de l’eau (°C)</td><td><input type="number" step="any" class="wr t0in" data-e="t0" value="${esc(S.kv.equip.t0 ?? 12)}"></td></tr></table>`)(
+    `<table class="wt"><tr><th colspan="2">${h}</th></tr>${r.map(([k, l, d], i) => `<tr><td>${tLab(l)}</td><td><input readonly class="wr ro" id="wo-${h[0]}${i}"></td></tr>`).join('')}<tr><td>Température initiale de l’eau (${tU()})</td><td><input type="number" step="any" class="wr t0in" data-e="t0" value="${esc(eFld('t0', S.kv.equip.t0 ?? 12))}"></td></tr></table>`)(
     WOUT[0]
   ); /* 6.10.0 : température initiale de l’eau, venue des valeurs par défaut, en dernière ligne des volumes */
   return `<div class="panel" id="procp"><h3>Process<button data-phadd="1" title="Ajouter une phase à la fin du tableau">＋ Phase</button><button data-pzero="1" title="Rétablir les lignes par défaut">↺ défaut</button></h3><small style="color:var(--m)">Case vide = valeur automatique des Paramètres (italique). Saisir une valeur la remplace pour la ligne ; la vider rétablit l’automatique. La densité tient compte des points de sucre extraits.</small>${vt}${P.map(tab).join('')}<div id="pwarn"></div></div>`;
@@ -3754,7 +3985,7 @@ function updProc() {
   const o = wcalc(),
     pr = procSolve(),
     pts = o.pts,
-    f = (x, d) => nf(x, d === undefined ? 2 : d),
+    f = (x, d) => vN(x, d === undefined ? 2 : d) /* 6.15.2 : volumes dans l'unité choisie */,
     P = ensureProc(),
     W = [],
     dn = procDens(pr, pts),
@@ -3768,20 +3999,20 @@ function updProc() {
         const el = document.querySelector(`input[data-pr="${x.ph}"][data-i="${x.i}"][data-pf="${f2}"]`);
         if (!el || document.activeElement === el) return;
         const ov = x.r[f2] !== undefined;
-        el.value = ov || v ? +(+v).toFixed(3) : '';
+        el.value = ov || v ? +vV(v).toFixed(3) : '';
         el.classList.toggle('auto', au && !ov);
       };
     set('l', x.l, x.al);
     set('a', x.a, x.aa);
     sv('#pv-' + k, f(x.v));
-    sv('#pd-' + k, dn[ri] == null ? '-' : nf(dn[ri], 3));
+    sv('#pd-' + k, dn[ri] == null ? '-' : dF(dn[ri]));
   });
   const di = pr.rows.filter(x => x.ph === dn.dp).pop(),
     ot = parseFloat(S.kv.recipe.ogT);
   sv('#pv-di', di ? f(di.v) : '-');
-  sv('#pd-di', ot > 1 ? nf(ot, 3) : '-');
+  sv('#pd-di', ot > 1 ? dF(ot) : '-');
   sv('#pv-df', f(pr.end));
-  sv('#pd-df', dn.df ? nf(dn.df, 3) : '-');
+  sv('#pd-df', dn.df ? dF(dn.df) : '-');
   /* noms affichés (hors ligne en modification) : traduits, avec l’atténuation / le sucre de resucrage */
   const gs = (+S.kv.recipe.sucre || 0) * pr.end;
   P.forEach((ph, p) => {
@@ -3795,14 +4026,14 @@ function updProc() {
   const ok = Math.abs(pr.end - pr.T) < 0.005;
   if (!ok)
     W.push(
-      `⚠ Le tableau aboutit à ${f(pr.end)} L en bouteilles pour ${f(pr.T)} L visés (rinçage saisi à la main ou ligne ajoutée).`
+      `⚠ Le tableau aboutit à ${f(pr.end)} ${vU()} en bouteilles pour ${f(pr.T)} ${vU()} visés (rinçage saisi à la main ou ligne ajoutée).`
     );
   if (pr.R < 0)
     W.push('⚠ Eau de rinçage négative : réduire le ratio d’empâtage / le volume mort, ou ajouter une perte.');
   const cm = wIn('cmax');
   if (cm > 0 && o.vgr >= cm - 1e-9)
     W.push(
-      `⚠ Volume d’eau + malt = ${f(o.vgr, 1)} L : atteint ou dépasse le maximum de la cuve (${f(cm, 1)} L, paramètre « Volume maxi empâtage + malt dans la cuve »). Réduire le ratio d’empâtage ou le volume mort.`
+      `⚠ Volume d’eau + malt = ${f(o.vgr, 1)} ${vU()} : atteint ou dépasse le maximum de la cuve (${f(cm, 1)} ${vU()}, paramètre « Volume maxi empâtage + malt dans la cuve »). Réduire le ratio d’empâtage ou le volume mort.`
     );
   $('#pwarn').innerHTML = W.map(x => `<p class="wmsg">${x}</p>`).join('');
 }
@@ -3834,13 +4065,13 @@ const WOUT = [
 ];
 function waterPanel() {
   const inp = ([k, l, t, d]) =>
-    `<tr><td>${l}</td><td><input type="number" step="any" class="wi" ${t === 'e' ? `data-e="${k}"` : `data-w="${k}"`} data-d="${d}" data-t="${t}"${k === 'kg' || k === 'ratio' || k === 'duree' ? ` readonly title="Issu de l’écran Conception${k === 'duree' ? ' (paliers d’empâtage › Ébullition)' : ''}"` : k === 'pot' ? ' readonly title="Calculé d’après les malts de la recette (écran Conception)"' : ''}></td></tr>`;
+    `<tr><td>${tLab(l)}</td><td><input type="number" step="any" class="wi" ${t === 'e' ? `data-e="${k}"` : `data-w="${k}"`} data-d="${d}" data-t="${t}"${k === 'kg' || k === 'ratio' || k === 'duree' ? ` readonly title="Issu de l’écran Conception${k === 'duree' ? ' (paliers d’empâtage › Ébullition)' : ''}"` : k === 'pot' ? ' readonly title="Calculé d’après les malts de la recette (écran Conception)"' : ''}></td></tr>`;
   return `<div class="panel"><h3>Paramètres de brassage <small>— vide = valeur automatique (recette / équipement)</small></h3><div class="wgrid2">${WIN.map(([h, r]) => `<table class="wt">${h ? `<tr><th colspan="2">${h}</th></tr>` : ''}${r.map(inp).join('')}</table>`).join('')}${WOUT.slice(
     2
   )
     .map(
       ([h, r]) =>
-        `<table class="wt"><tr><th colspan="2">${h}</th></tr>${r.map(([k, l, d], i) => `<tr><td>${l}</td><td><input readonly class="wr ro" id="wo-${h[0]}${i}"></td></tr>`).join('')}</table>`
+        `<table class="wt"><tr><th colspan="2">${h}</th></tr>${r.map(([k, l, d], i) => `<tr><td>${tLab(l)}</td><td><input readonly class="wr ro" id="wo-${h[0]}${i}"></td></tr>`).join('')}</table>`
     )
     .join('')}<div id="wwarn"></div></div></div>`;
 }
@@ -3871,7 +4102,7 @@ function calcVal() {
 }
 function calcPanel() {
   const cell = k => `<td><input type="number" step="any" class="wi wc" data-calc="${k}"></td>`;
-  return `<div class="panel" id="calcp"><h3>Calculs</h3><table class="wt"><tr><th colspan="3">TEMPÉRATURE</th></tr><tr><td></td><td class="ch">Volume (L)</td><td class="ch">Température (°C)</td></tr>${CALC.map(([p, l]) => `<tr><td>${l}</td>${cell(p + 'v')}${cell(p + 't')}</tr>`).join('')}<tr class="sum"><td>Température résultante (°C)</td><td></td><td class="pc" id="calc-t"></td></tr></table></div>`;
+  return `<div class="panel" id="calcp"><h3>Calculs</h3><table class="wt"><tr><th colspan="3">TEMPÉRATURE</th></tr><tr><td></td><td class="ch">${tLab('Volume (L)')}</td><td class="ch">Température (${tU()})</td></tr>${CALC.map(([p, l]) => `<tr><td>${l}</td>${cell(p + 'v')}${cell(p + 't')}</tr>`).join('')}<tr class="sum"><td>Température résultante (${tU()})</td><td></td><td class="pc" id="calc-t"></td></tr></table></div>`;
 }
 function updCalc() {
   if (!$('#calcp')) return;
@@ -3882,10 +4113,11 @@ function updCalc() {
     if (document.activeElement === el) return;
     const k = el.dataset.calc,
       own = C[k] !== undefined && C[k] !== '';
-    el.value = +(+(own ? C[k] : D[k])).toFixed(2);
+    const v = +(own ? C[k] : D[k]);
+    el.value = /t$/.test(k) ? +tV(v).toFixed(2) : +vV(v).toFixed(uGal() ? 3 : 2); /* 6.15.1 / 6.15.2 : unités choisies */
     el.classList.toggle('auto', !own);
   });
-  $('#calc-t').textContent = nf(r.t, 1) + ' °C';
+  $('#calc-t').textContent = tF(r.t, 1);
 }
 function updWater() {
   updCalc();
@@ -3904,7 +4136,7 @@ function updWater() {
           : el.dataset.t === 'w' || el.dataset.t === 'a'
             ? W[k] !== undefined
             : true;
-    el.value = +(+wIn(k) * (k === 'duree' ? 60 : 1)).toFixed(d);
+    el.value = UVK[k] && uvOn(k) ? uvFld(k, wIn(k)) : k === 'kg' ? +kV(wIn(k)).toFixed(d) : +(+wIn(k) * (k === 'duree' ? 60 : 1)).toFixed(d); /* 6.15.2 / 6.15.3 */
     el.classList.toggle('auto', !own);
   });
   document.querySelectorAll('[data-e]').forEach(el => {
@@ -3914,19 +4146,19 @@ function updWater() {
       E[el.dataset.e] !== undefined &&
       el.type === 'number'
     )
-      el.value = E[el.dataset.e];
+      el.value = eFld(el.dataset.e, E[el.dataset.e]); /* 6.15.0 : unités choisies */
   });
   WOUT.forEach(([h, r]) =>
     r.forEach(([k, l, d], i) => {
       const el = $('#wo-' + h[0] + i);
       if (el) {
-        const t = nf(o[k], d);
+        const t = /\(L\)/.test(l) ? vN(o[k], d) : nf(o[k], d); /* 6.15.2 : volumes dans l'unité choisie */
         if (el.tagName === 'INPUT') el.value = t;
         else el.textContent = t;
         if (k === 'vgr') {
           const over = wIn('cmax') > 0 && o.vgr >= wIn('cmax') - 1e-9;
           el.classList.toggle('bad', over);
-          el.title = 'Maximum autorisé : ' + nf(wIn('cmax'), 1) + ' L (Volume maxi empâtage + malt dans la cuve)';
+          el.title = 'Maximum autorisé : ' + vF(wIn('cmax'), 1) + ' (Volume maxi empâtage + malt dans la cuve)';
         }
       }
     })
@@ -3935,10 +4167,10 @@ function updWater() {
     fm = wIn('fmax'),
     vf = wIn('vmoût');
   if (vf > fm + 1e-9)
-    w.push(`⚠ Le volume cible en fermenteur (${nf(vf, 1)} L) dépasse le maximum du fermenteur (${nf(fm, 1)} L).`);
+    w.push(`⚠ Le volume cible en fermenteur (${vF(vf, 1)}) dépasse le maximum du fermenteur (${vF(fm, 1)}).`);
   if (Math.abs(o.vbot - wIn('bout')) > 0.05)
     w.push(
-      `ℹ Pour obtenir ${nf(wIn('bout'), 1)} L en bouteilles, il faut ${nf(o.vreq, 1)} L en fermenteur (actuellement ${nf(o.vbot, 1)} L en bouteilles).`
+      `ℹ Pour obtenir ${vF(wIn('bout'), 1)} en bouteilles, il faut ${vF(o.vreq, 1)} en fermenteur (actuellement ${vF(o.vbot, 1)} en bouteilles).`
     );
   if (o.rincN < 0) w.push('⚠ Eau de rinçage négative : réduire le ratio d’empâtage ou le volume mort.');
   $('#wwarn').innerHTML = w.map(x => `<p class="wmsg">${x}</p>`).join('');
@@ -3947,8 +4179,8 @@ function params0() {
   const E = S.kv.equip;
   const fld = ([k, l, t]) =>
     t === 'w'
-      ? `<label>${l}<input type="number" step="any" data-w="${k}" value="${+(+wIn(k)).toFixed(2)}"></label>`
-      : `<label>${l}<input type="number" step="any" data-e="${k}" value="${E[k]}"></label>`;
+      ? `<label>${tLab(l)}<input type="number" step="any" data-w="${k}" value="${UVK[k] && uvOn(k) ? uvFld(k, wIn(k)) : +(+wIn(k)).toFixed(2)}"></label>`
+      : `<label>${tLab(l)}${k === 'ogT' && uPlato() ? ' (°P)' : ''}<input type="number" step="any" data-e="${k}" value="${eFld(k, E[k])}"></label>`; /* 6.15.0 / 6.15.1 : unités choisies */
   main.innerHTML = `<div class="panel full"><h3>Équipement & process</h3><div class="eq"><label>Nom de l’équipement<input data-e="name" value="${esc(E.name || '')}"></label>${EQ.map(fld).join('')}</div><h4 class="eqsub">Valeurs par défaut</h4><div class="eq" id="eqdef">${EQD.map(fld).join('')}</div></div>`;
 }
 const coefPanel = () => {
@@ -3960,6 +4192,23 @@ const stub = (t, m, pr) => () => {
   main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>${t}${pr ? '<button onclick="window.print()">🖨 Imprimer / PDF</button>' : ''}</h3><div class="stub">${m}</div></div>`;
 };
 /* Navigation & événements */
+/* icônes du menu (6.15.6) */
+const NAVIC = {
+  conception: 'nconc',
+  biblio: 'nlib',
+  malts: 'wheat',
+  hops: 'hop',
+  yeasts: 'flask',
+  eaux: 'droplet',
+  styles: 'beer',
+  ings: 'mortar',
+  conso: 'box',
+  html: 'nhtml',
+  labels: 'ntag',
+  sheet: 'nsheet',
+  params: 'nparams',
+  doc: 'bookopen'
+};
 const SCR = {
   conception: ['Conception', conception],
   biblio: ['Bibliothèque', biblio],
@@ -4004,7 +4253,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.14.34',
+const VER = '6.15.12',
   MASH = [
     'Palier Saccharification',
     'Palier I',
@@ -4030,7 +4279,7 @@ const mshort = r => {
 };
 const mashPanel = () => {
   ensureMash();
-  return `<div class="panel"><h3>Paliers d’empâtage<button data-madd="1" title="Ajouter une ligne">＋</button></h3><table class="mtab"><tr><th>Étape</th><th>°C</th><th>Min</th><th></th></tr>${S.kv.recipe.mash.map((r, i) => `<tr tabindex="-1"><td><input class="nm" readonly data-mi="${i}" data-mf="k" value="${esc(tx(r.k))}"></td>${['t', 'm'].map(f => `<td><input type="number" readonly min="0" step="1" data-mi="${i}" data-mf="${f}" value="${r[f]}"></td>`).join('')}<td class="pact"><button class="x" data-mm="${i}:-1" title="Monter">▲</button><button class="x" data-mm="${i}:1" title="Descendre">▼</button><button class="x" data-med="${i}" title="Modifier">✎</button><button class="x" data-mdel="${i}" title="Supprimer">✕</button></td></tr>`).join('')}</table></div>`;
+  return `<div class="panel"><h3>Paliers d’empâtage<button data-madd="1" title="Ajouter une ligne">＋</button></h3><table class="mtab"><tr><th>Étape</th><th>${tU()}</th><th>Min</th><th></th></tr>${S.kv.recipe.mash.map((r, i) => `<tr tabindex="-1"><td><input class="nm" readonly data-mi="${i}" data-mf="k" value="${esc(tx(r.k))}"></td>${['t', 'm'].map(f => `<td><input type="number" readonly min="0" step="1" data-mi="${i}" data-mf="${f}" value="${f === 't' ? tFld(r.t) : r[f]}"></td>`).join('')}<td class="pact"><button class="x" data-mm="${i}:-1" title="Monter">▲</button><button class="x" data-mm="${i}:1" title="Descendre">▼</button><button class="x" data-med="${i}" title="Modifier">✎</button><button class="x" data-mdel="${i}" title="Supprimer">✕</button></td></tr>`).join('')}</table></div>`;
 };
 const fd = d => (d ? d.split('-').reverse().join('/') : ''),
   hh = s =>
@@ -4088,36 +4337,40 @@ function curvePts() {
   return { M, P, K, T };
 }
 function curveSvg() {
-  const { M, P, K, T } = curvePts();
+  const { M, P: P0, K: K0, T } = curvePts(),
+    /* 6.15.1 : températures dans l'unité choisie */
+    P = P0.map(q => [q[0], tV(q[1])]),
+    K = K0.map(k => [k[0], +tV(k[1]).toFixed(1), k[2]]);
   if (!M.length) return '<p>Aucun palier renseigné.</p>';
   const ts = P.map(q => q[1]),
     y0 = Math.max(0, Math.floor(Math.min(...ts) / 10) * 10 - 10),
     y1 = Math.ceil(Math.max(...ts) / 10) * 10 + 10,
     W = 640,
     H = 230,
-    l = 38,
+    l = 50 /* 6.15.9 : place pour « 100 °C » */,
     r = 10,
     tp = 18,
     bt = 30,
     X = v => l + (v / T) * (W - l - r),
     Y = v => H - bt - ((v - y0) / (y1 - y0)) * (H - tp - bt);
   let o = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;font:10px sans-serif;fill:#000;background:#fff"><rect width="${W}" height="${H}" fill="#fff"/><rect x="${l}" y="${tp}" width="${W - l - r}" height="${H - tp - bt}" fill="none" stroke="#000" stroke-width=".8"/>`;
-  for (let v = y0; v <= y1; v += 10)
-    o += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#000" stroke-width=".3"/><text x="${l - 4}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`;
+  /* 6.15.1 : en °F (plage plus large), une ligne tous les 20° */
+  for (let v = y0; v <= y1; v += y1 - y0 > 120 ? 20 : 10)
+    o += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#000" stroke-width=".3"/><text x="${l - 4}" y="${Y(v) + 3}" text-anchor="end">${v} ${tU()}</text>`; /* 6.15.9 : unité à côté des chiffres (6.15.10 : plus d'unité isolée en haut à gauche) */
   const st = T > 240 ? 60 : T > 120 ? 30 : 15;
   for (let v = 0; v <= T; v += st)
     o += `<line x1="${X(v)}" x2="${X(v)}" y1="${tp}" y2="${H - bt}" stroke="#000" stroke-width=".3"/><text x="${X(v)}" y="${H - bt + 12}" text-anchor="middle">${Math.round(v)}</text>`;
-  o += `<text x="${W / 2}" y="${H - 4}" text-anchor="middle">Temps (min)</text><text x="4" y="10">°C</text><polyline fill="none" stroke="#000" stroke-width="2" points="${P.map(q => X(q[0]).toFixed(1) + ',' + Y(q[1]).toFixed(1)).join(' ')}"/>`;
+  o += `<text x="${W / 2}" y="${H - 4}" text-anchor="middle">Temps (min)</text><polyline fill="none" stroke="#000" stroke-width="2" points="${P.map(q => X(q[0]).toFixed(1) + ',' + Y(q[1]).toFixed(1)).join(' ')}"/>`;
   P.forEach(
     q =>
       (o += `<circle cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="3.2" fill="#000" stroke="#fff" stroke-width="1.5"/>`)
   );
-  K.forEach(k => (o += `<text x="${X(k[0]) + 4}" y="${Y(k[1]) - 7}" fill="#000">${k[2]} ${k[1]}°</text>`));
+  K.forEach(k => (o += `<text x="${X(k[0]) + 4}" y="${Y(k[1]) - 7}" fill="#000">${k[2]} ${k[1]} ${tU()}</text>`));
   return o + '</svg>';
 }
 function styleStats(st) {
   return st && st.name
-    ? `<div class="stst">${SV.map(([k, l, d]) => l + ' : ' + rg(st, k, d)).join('  |  ')}</div>`
+    ? `<div class="stst">${SV.map(([k, l, d]) => svL(k, l) + ' : ' + svR(st, k, d)).join('  |  ')}</div>`
     : '';
 }
 function htmlCode() {
@@ -4153,18 +4406,18 @@ function htmlCode() {
   return [
     '<div id="article">',
     ...tb('tabla-larga', [
-      tr(th('#', 'MALTS', '%', 'Poid (kg)')),
-      ...R.malts.map((m, i) => tr(td('#' + (i + 1), hh(m.n), tm ? nf((m.g / tm) * 100, 0) : '-', nf(m.g / 1000, 3))))
+      tr(th('#', 'MALTS', '%', tLab('Poid (kg)'))),
+      ...R.malts.map((m, i) => tr(td('#' + (i + 1), hh(m.n), tm ? nf((m.g / tm) * 100, 0) : '-', kN(m.g / 1000, 3))))
     ]),
     ...tb('tabla-larga', [
-      tr(th('#', 'HOUBLONS', 'Poid (g)', 'IBU', '%AA', 'Insertion', 'Temps (Mn)')),
+      tr(th('#', 'HOUBLONS', tLab('Poid (g)'), 'IBU', '%AA', 'Insertion', 'Temps (Mn)')),
       ...R.hops.map((h, i) => {
         const d = find('hops', h.n);
         return tr(
           td(
             '#' + (i + 1),
             hh(h.n),
-            nf(h.g, 1),
+            gN(h.g, 1),
             nf(c.ibus[i], 1),
             d ? nf((d.alpha_min + d.alpha_max) / 2, 1) : '-',
             h.use,
@@ -4179,29 +4432,29 @@ function htmlCode() {
       tr(td('Date de brassage', fd(R.date))),
       tr(td('Style:', hh(R.style || '-'))),
       tr(td('Brassin réalisé (embouteillage):', R.embou ? fd(R.embou) : '-')),
-      tr(td('Ratio d’empâtage (L/kg):', nf(+E.ratio || 0, 2))),
+      tr(td(tLab('Ratio d’empâtage (L/kg):'), nf(uvV('ratio', +E.ratio || 0), vD(2)))),
       tr(td('Durée d’ébullition (min):', (m => (m > 0 ? nf(m, 0) : '-'))(+(R.mash || []).find(r => r.role === 'boil')?.m || 0))),
-      tr(td('DI cible:', R.ogT ? nf(+R.ogT, 3) : '-')),
+      tr(td('DI cible:', R.ogT ? dF(+R.ogT) : '-')),
       tr(td('IBU cible:', R.ibuT ? nf(+R.ibuT, 0) : '-')),
-      tr(td('Volume à embouteiller:', V + 'L')),
+      tr(td('Volume à embouteiller:', vF(V, 0).replace(' ', ''))),
       tr(td('ABV:', nf(c.abv, 1))),
       tr(td('IBU (tinseth):', nf(c.ibu, 1))),
       tr(td('IBU/DI:', dg > 0 ? nf(c.ibu / dg, 2) : '-')),
       tr(td('RBR:', dg > 0 ? nf((c.ibu / dg) * (1 + aa - 0.77), 2) : '-')),
-      tr(td('Couleur (SRM):', nf(c.ebc / 1.97, 1)))
+      tr(td('Couleur (' + UN('col') + '):', cN(c.ebc)))
     ]),
     ...tb('tabla-larga', [
-      tr(th('EAU', 'Volume (L) prévu', 'Volume (L) réalisé')),
+      tr(th('EAU', tLab('Volume (L) prévu'), tLab('Volume (L) réalisé'))),
       /* 6.10.0 : mêmes lignes que « Quantités d’eau » (Conception) ; total = tous les ajouts du Process */
-      tr(td('Eau d’empâtage:', nf(wo.v0, 1), rv('v_emp'))),
-      tr(td('Eau de rinçage:', nf(wo.rinc, 1), rv('v_rinc'))),
-      tr(td('Empâtage + rinçage:', nf(wo.v0 + wo.rinc, 1), '-'), 'total'),
-      tr(td('Volume début d’ébullition:', nf(b.vPre, 1), rv('v_debeb'))),
-      tr(td('Volume fin d’ébullition:', nf(b.vEnd, 1), rv('v_fineb'))),
-      tr(td('Moût dans le fermenteur:', nf(b.o.mg, 1), '-'))
+      tr(td('Eau d’empâtage:', vN(wo.v0, 1), rv('v_emp'))),
+      tr(td('Eau de rinçage:', vN(wo.rinc, 1), rv('v_rinc'))),
+      tr(td('Empâtage + rinçage:', vN(wo.v0 + wo.rinc, 1), '-'), 'total'),
+      tr(td('Volume début d’ébullition:', vN(b.vPre, 1), rv('v_debeb'))),
+      tr(td('Volume fin d’ébullition:', vN(b.vEnd, 1), rv('v_fineb'))),
+      tr(td('Moût dans le fermenteur:', vN(b.o.mg, 1), '-'))
     ]),
     ...tb('tabla-larga', [
-      tr(th('PROCESS', 'Pertes (L)', 'Ajouts (L)', 'Volume (L)', 'Densité')),
+      tr(th('PROCESS', tLab('Pertes (L)'), tLab('Ajouts (L)'), tLab('Volume (L)'), 'Densité')),
       ...(() => {
         /* phases et étapes du tableau Process (Paramètres), densité de chaque étape, DI et DF */
         const dn = procDens(pr, b.o.pts),
@@ -4216,21 +4469,21 @@ function htmlCode() {
               tr(
                 td(
                   hh(procLabel(x.r, dn.att, gs) || '-'),
-                  x.l ? nf(x.l, 2) : '-',
-                  x.a ? nf(x.a, 2) : '-',
-                  nf(x.v, 2),
-                  dn[j] == null ? '-' : nf(dn[j], 3)
+                  x.l ? vN(x.l, 2) : '-',
+                  x.a ? vN(x.a, 2) : '-',
+                  vN(x.v, 2),
+                  dn[j] == null ? '-' : dF(dn[j])
                 )
               )
             );
           });
           const last = pr.rows.filter(x => x.ph === p).pop();
           if (p === dn.dp && last)
-            out.push(tr(td('DI (densité initiale visée)', '', '', nf(last.v, 2), ot > 1 ? nf(ot, 3) : '-'), 'total'));
+            out.push(tr(td('DI (densité initiale visée)', '', '', vN(last.v, 2), ot > 1 ? dF(ot) : '-'), 'total'));
         });
         out.push(
           tr(
-            td('DF (densité finale après refermentation en bouteilles)', '', '', nf(pr.end, 2), dn.df ? nf(dn.df, 3) : '-'),
+            td('DF (densité finale après refermentation en bouteilles)', '', '', vN(pr.end, 2), dn.df ? dF(dn.df) : '-'),
             'total'
           )
         );
@@ -4238,7 +4491,7 @@ function htmlCode() {
       })()
     ]),
     ...tb('tabla-larga', [
-      tr(th('PROFIL DE L’EAU', 'CL', 'SO4', 'CA', 'MG', 'NA', 'HCO3', '%', 'Litres')),
+      tr(th('PROFIL DE L’EAU', 'CL', 'SO4', 'CA', 'MG', 'NA', 'HCO3', '%', uGal() ? 'Gallons' : 'Litres')),
       ...(R.water || [])
         .filter(x => x.n)
         .map(x => {
@@ -4249,7 +4502,7 @@ function htmlCode() {
               hh(x.n),
               ...IONS.map(k => (d[k] === undefined ? '-' : nf(+d[k] || 0, 1))),
               ps > 0 ? nf(((+x.p || 0) / ps) * 100, 0) : '-',
-              x.l ? nf(+x.l, 1) : '-'
+              x.l ? vN(+x.l, 1) : '-'
             )
           );
         }),
@@ -4259,15 +4512,15 @@ function htmlCode() {
     ]),
     ...tb('tabla-larga', [
       tr(th('DENSITES', 'Prévu', 'Réalisé')),
-      tr(td('Densité avant rinçage', nf(b.gFirst, 3), rv('d_pre'))),
-      tr(td('Densité pre-ébullition (et après rinçage):', nf(b.gPre, 3), rv('d_debeb'))),
-      tr(td('Densité post-ébullition:', nf(b.gEnd, 3), rv('d_post'))),
-      tr(td('DI', nf(c.og, 3), rv('d_ferm'))),
-      tr(td('DF', nf(c.fg, 3), rv('d_df')))
+      tr(td('Densité avant rinçage', dF(b.gFirst), rv('d_pre'))),
+      tr(td('Densité pre-ébullition (et après rinçage):', dF(b.gPre), rv('d_debeb'))),
+      tr(td('Densité post-ébullition:', dF(b.gEnd), rv('d_post'))),
+      tr(td('DI', dF(c.og), rv('d_ferm'))),
+      tr(td('DF', dF(c.fg), rv('d_df')))
     ]),
     ...tb('tabla-larga', [
-      tr(th('PALIERS', 'Température (°C)', 'Temps (Mn)')),
-      ...R.mash.map(r => tr(td(hh(r.k), dash(r.t), dash(r.m))))
+      tr(th('PALIERS', 'Température (' + tU() + ')', 'Temps (Mn)')),
+      ...R.mash.map(r => tr(td(hh(r.k), r.t === '' || r.t == null ? dash(r.t) : tN(r.t), dash(r.m))))
     ]),
     ...tb('tabla-larga', [
       tr(th('#', 'LEVURE', 'Sachets', 'Aténuation', 'Floculation', 'Tps fermention (j)')),
@@ -4286,17 +4539,17 @@ function htmlCode() {
     ]),
     ...tb('tabla-larga', [
       tr('<th colspan="2">Embouteillage</th>'),
-      tr(td('Volume embouteillé (L)', nf(b.o.vbot, 1))),
-      tr(td('CO2-vol', nf(co2res(co2T) + sg / 4, 2))),
-      tr(td('Résiduel à ' + co2T + ' °C (vol)', nf(co2res(co2T), 2))),
+      tr(td(tLab('Volume embouteillé (L)'), vN(b.o.vbot, 1))),
+      tr(td(uGl() ? 'CO2 (g/L)' : 'CO2-vol', coN(co2res(co2T) + sg / 4))),
+      tr(td('Résiduel à ' + tN(co2T) + ' ' + tU() + ' (' + coU() + ')', coN(co2res(co2T)))),
       tr(td('Resucrage (g/L)', nf(sg, 1))),
-      tr(td('Sucre total (g)', nf(sg * b.o.vbot, 0))),
+      tr(td(tLab('Sucre total (g)'), gN(sg * b.o.vbot, 0))),
       ...(() => {
         const dn = procDens(pr, b.o.pts),
           j = pr.rows.map(x => x.r.k).lastIndexOf('resuc');
         return [
-          tr(td('Densité avec le sucre ajouté (resucrage)', j >= 0 && dn[j] != null ? nf(dn[j], 3) : '-')),
-          tr(td('Densité finale après refermentation en bouteilles (DF)', dn.df ? nf(dn.df, 3) : '-'))
+          tr(td('Densité avec le sucre ajouté (resucrage)', j >= 0 && dn[j] != null ? dF(dn[j]) : '-')),
+          tr(td('Densité finale après refermentation en bouteilles (DF)', dn.df ? dF(dn.df) : '-'))
         ];
       })()
     ]),
@@ -4310,8 +4563,8 @@ function htmlCode() {
           return tb('tabla-larga', [
             tr('<th colspan="2">ANALYSE ORGANOLEPTIQUE</th>'),
             tr(td('Date de dégustation', O.ddeg ? fd(O.ddeg) : '-')),
-            tr(td('DI mesurée', di > 1 ? nf(di, 3) : '-')),
-            tr(td('DF mesurée', df > 0 ? nf(df, 3) : '-')),
+            tr(td('DI mesurée', di > 1 ? dF(di) : '-')),
+            tr(td('DF mesurée', df > 0 ? dF(df) : '-')),
             tr(td('ABV réel (%)', di > 1 && df > 0 && di >= df ? nf((di - df) * 131.25, 1) : '-')),
             ...['rob', 'lim', 'mou', 'car'].map(k => tr(td(ORGL[k], hh(O[k] || '-')))),
             ...ORG.map(([k, l, m]) =>
@@ -4328,12 +4581,12 @@ function htmlCode() {
         })()
       : []),
     "  <table class='invisible'>",
-    tr(th('#', 'INGREDIENTS', 'Poid(g)')),
-    ...(R.ings || []).filter(x => x.n).map((x, i) => tr(td('#' + (i + 1), hh(x.n), nf(x.g, 1)))),
+    tr(th('#', 'INGREDIENTS', uLb() ? 'Poid(oz)' : 'Poid(g)')),
+    ...(R.ings || []).filter(x => x.n).map((x, i) => tr(td('#' + (i + 1), hh(x.n), gN(x.g, 1)))),
     ...(R.conso || [])
       .filter(x => x.n)
       .map((x, i) => tr(td('#' + ((R.ings || []).filter(z => z.n).length + i + 1), hh(x.n), nf(x.g, 1)))),
-    ...minCost().r.map(x => tr(td('#min', hh(MCO[x.k]), nf(x.g, 2)))),
+    ...minCost().r.map(x => tr(td('#min', hh(MCO[x.k]), gN(x.g, 2)))),
     '  </table>',
     ...(() => {
       const C = costs(),
@@ -4349,7 +4602,7 @@ function htmlCode() {
         tot = rows.reduce((x, r) => x + r[1], 0),
         bt = +(S.kv.equip.w || {}).bout || V || 1;
       return tb('tabla-larga', [
-        tr(th('COUTS', '€')),
+        tr(th('COUTS', cur())),
         ...rows.map(r => tr(td(r[0], nf(r[1], 2)))),
         tr(td('TOTAL', nf(tot, 2)), 'total'),
         tr(td('Coût par litre', nf(tot / (V || 1), 2)))
@@ -4609,10 +4862,10 @@ function biblio() {
       brasseur: x.brasseur,
       embou: x.embou ? 'oui' : 'non',
       style: x.style,
-      og: nf(x.og, 3),
-      fg: nf(x.fg, 3),
+      og: dN(x.og),
+      fg: dN(x.fg),
       ibu: nf(x.ibu, 1),
-      ebc: nf(x.ebc, 0),
+      ebc: cN(x.ebc),
       abv: nf(x.abv, 1),
       malts: x.malts,
       hops: x.hops,
@@ -4633,7 +4886,7 @@ function biblio() {
         /* 6.14.22 : colonnes de nombres = mêmes expressions que les bases (numFilter), valeur à la précision affichée */
         if (BFN[c] !== undefined) {
           const f = numFilter(v);
-          if (f) return isFinite(+x[c]) && x[c] !== '' && x[c] != null && f(+(+x[c]).toFixed(BFN[c]));
+          if (f) return isFinite(+x[c]) && x[c] !== '' && x[c] != null && f(+bibV(c, x[c]).toFixed(bibDec(c)));
         }
         return nrm(o[c]).includes(nrm(v));
       });
@@ -4652,17 +4905,17 @@ function biblio() {
   const cut = t => `<td class="cut">${t ? `<div class="cutv" title="${esc(t)}">${hh(t)}</div>` : ''}</td>`;
   const rows = LV.map(
     ({ i, r, c }) =>
-      `<tr tabindex="-1"><td class="nm">${hh(r.name)}</td><td><input class="bxb" data-bbr="${i}" value="${esc(r.brasseur || (r.imp ? '-' : ''))}"${r.imp ? ' readonly tabindex="-1"' : ''} placeholder="–" title="${r.imp ? 'Recette importée : non modifiable' : 'Nom du brasseur'}"></td><td class="ckc">${r.recipe.date ? '<span class="okc" title="Brassé le ' + fd(r.recipe.date) + '">✔</span>' : ''}</td><td>${hh(r.style)}</td><td>${nf(c.og, 3)}</td><td>${nf(c.fg, 3)}</td><td>${nf(c.ibu, 1)}</td><td>${nf(c.ebc, 0)}</td><td>${nf(c.abv, 1)}</td>${cut(names('malts', r.recipe.malts || []))}${cut(names('hops', r.recipe.hops || []))}${cut(names('yeasts', r.recipe.yeasts || []))}<td class="act"><span class="acts"><span class="as"><button class="pen" data-bview="${i}" title="Consulter la recette (lecture seule)">👁</button></span><span class="as">${r.imp ? '' : `<button class="pen" data-bedit="${i}" title="Modifier : ouvrir dans la conception">✎</button>`}</span><span class="as">${bxNeedRel(r) ? bxRelBtn(i) : ''}</span><span class="as"><button class="pen" data-bcopy="${i}" title="Copier la recette (pour la modifier)">📄</button></span><span class="as"><button class="pen" data-bpdf="${i}" title="Créer le PDF de la recette">${ic('pdf')}</button></span><span class="as"><button class="pen" data-bxml="${i}" title="Exporter la recette au format beer.xml">${ic('fexport')}</button></span><span class="as"><button class="x" data-bdel="${i}" title="Supprimer">✕</button></span></span></td></tr>`
+      `<tr tabindex="-1"><td class="nm">${hh(r.name)}</td><td><input class="bxb" data-bbr="${i}" value="${esc(r.brasseur || (r.imp ? '-' : ''))}"${r.imp ? ' readonly tabindex="-1"' : ''} placeholder="–" title="${r.imp ? 'Recette importée : non modifiable' : 'Nom du brasseur'}"></td><td class="ckc">${r.recipe.date ? '<span class="okc" title="Brassé le ' + fd(r.recipe.date) + '">✔</span>' : ''}</td><td>${hh(r.style)}</td><td>${dN(c.og)}</td><td>${dN(c.fg)}</td><td>${nf(c.ibu, 1)}</td><td>${cN(c.ebc)}</td><td>${nf(c.abv, 1)}</td>${cut(names('malts', r.recipe.malts || []))}${cut(names('hops', r.recipe.hops || []))}${cut(names('yeasts', r.recipe.yeasts || []))}<td class="act"><span class="acts"><span class="as"><button class="pen" data-bview="${i}" title="Consulter la recette (lecture seule)">👁</button></span><span class="as">${r.imp ? '' : `<button class="pen" data-bedit="${i}" title="Modifier : ouvrir dans la conception">✎</button>`}</span><span class="as">${bxNeedRel(r) ? bxRelBtn(i) : ''}</span><span class="as"><button class="pen" data-bcopy="${i}" title="Copier la recette (pour la modifier)">📄</button></span><span class="as"><button class="pen" data-bpdf="${i}" title="Créer le PDF de la recette">${ic('pdf')}</button></span><span class="as"><button class="pen" data-bxml="${i}" title="Exporter la recette au format beer.xml">${ic('fexport')}</button></span><span class="as"><button class="x" data-bdel="${i}" title="Supprimer">✕</button></span></span></td></tr>`
   ).join('');
   const BFL = {
       name: 'Nom',
       brasseur: 'Brasseur',
       embou: 'Réalisé',
       style: 'Style',
-      og: 'DI',
-      fg: 'DF',
+      og: uPlato() ? 'DI (°P)' : 'DI',
+      fg: uPlato() ? 'DF (°P)' : 'DF',
       ibu: 'IBU',
-      ebc: 'EBC',
+      ebc: UN('col'),
       abv: 'ABV %',
       malts: 'Malts',
       hops: 'Houblons',
@@ -4678,7 +4931,7 @@ function biblio() {
     bfBar = `<div class="bflt noprint">${BFC.map(bfi).join('')}${bfx}</div>`;
   const th = (c, l, x) =>
     `<th class="srt${x || ''}" data-sort="${c}"${c === 'embou' ? ' title="Coche verte = date de brassage renseignée"' : ''}>${l}${arrow('biblio', c)}</th>`;
-  main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>Bibliothèque de recettes (${fa.length ? L.length + ' / ' : ''}${S.biblio.length})<button id="bview" title="Basculer entre la vue liste et la vue cartes">${cv ? '☰ Vue liste' : '▦ Vue cartes'}</button>${cv && bxLandOk() ? `<button id="bland" class="thsw blsw${S.kv.equip.bland ? ' dark' : ''}" role="switch" aria-checked="${S.kv.equip.bland ? 'true' : 'false'}" title="${S.kv.equip.bland ? 'Passer les cartes en portrait' : 'Passer les cartes en paysage'}"><span class="thk"></span>${ic('paysage').replace('<svg class="', '<svg class="thmo ')}${ic('portrait').replace('<svg class="', '<svg class="thsu ')}</button>` : ''}<label class="btn">Import beer.xml<input type="file" id="bximp" accept=".xml,.beerxml,text/xml" multiple hidden></label><label class="btn" title="Importer une recette depuis un PDF (Brewfather, BeerSmith)">Import PDF<input type="file" id="pdfimp" accept=".pdf,application/pdf" multiple hidden></label></h3>${cv ? bxCards(L, bfBar) : ''}<div class="scr"${cv ? ' style="display:none"' : ''}><table class="db lib"><colgroup><col class="c-nm"><col class="c-br"><col class="c-ok"><col class="c-st"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-l"><col class="c-l"><col class="c-l"><col></colgroup>${cv ? '' : bfRow}<tr class="hd">${th('name', 'Nom')}${th('brasseur', 'Brasseur')}${th('embou', 'Réalisé', ' ckc')}${th('style', 'Style')}${th('og', 'DI')}${th('fg', 'DF')}${th('ibu', 'IBU')}${th('ebc', 'EBC')}${th('abv', 'ABV %')}${th('malts', 'Malts')}${th('hops', 'Houblons')}${th('yeasts', 'Levures')}<th></th></tr>${rows || '<tr><td colspan="13" style="padding:18px;color:var(--m)">' + (fa.length ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée. Utilisez « Sauvegarder » (en haut à droite) : la recette en cours de conception est ajoutée à la bibliothèque.') + '</td></tr>'}</table></div>${paged ? `<div class="pager noprint">${pgBar('biblio', L.length)}</div>` : ''}</div>`;
+  main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>Bibliothèque de recettes (${fa.length ? L.length + ' / ' : ''}${S.biblio.length})<button id="bview" title="Basculer entre la vue liste et la vue cartes">${cv ? '☰ Vue liste' : '▦ Vue cartes'}</button>${cv && bxLandOk() ? `<button id="bland" class="thsw blsw${S.kv.equip.bland ? ' dark' : ''}" role="switch" aria-checked="${S.kv.equip.bland ? 'true' : 'false'}" title="${S.kv.equip.bland ? 'Passer les cartes en portrait' : 'Passer les cartes en paysage'}"><span class="thk"></span>${ic('paysage').replace('<svg class="', '<svg class="thmo ')}${ic('portrait').replace('<svg class="', '<svg class="thsu ')}</button>` : ''}<label class="btn">Import beer.xml<input type="file" id="bximp" accept=".xml,.beerxml,text/xml" multiple hidden></label><label class="btn" title="Importer une recette depuis un PDF (Brewfather, BeerSmith)">Import PDF<input type="file" id="pdfimp" accept=".pdf,application/pdf" multiple hidden></label></h3>${cv ? bxCards(L, bfBar) : ''}<div class="scr"${cv ? ' style="display:none"' : ''}><table class="db lib"><colgroup><col class="c-nm"><col class="c-br"><col class="c-ok"><col class="c-st"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-l"><col class="c-l"><col class="c-l"><col></colgroup>${cv ? '' : bfRow}<tr class="hd">${th('name', 'Nom')}${th('brasseur', 'Brasseur')}${th('embou', 'Réalisé', ' ckc')}${th('style', 'Style')}${th('og', BFL.og)}${th('fg', BFL.fg)}${th('ibu', 'IBU')}${th('ebc', BFL.ebc)}${th('abv', 'ABV %')}${th('malts', 'Malts')}${th('hops', 'Houblons')}${th('yeasts', 'Levures')}<th></th></tr>${rows || '<tr><td colspan="13" style="padding:18px;color:var(--m)">' + (fa.length ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée. Utilisez « Sauvegarder » (en haut à droite) : la recette en cours de conception est ajoutée à la bibliothèque.') + '</td></tr>'}</table></div>${paged ? `<div class="pager noprint">${pgBar('biblio', L.length)}</div>` : ''}</div>`;
   bxScrollInit();
   if (paged) pgFill(main.querySelector('table.lib'), LV.length);
   {
@@ -4812,7 +5065,7 @@ function foldBody(p) {
   const T = rvRows(R, c || {});
   if (p.querySelector('#bilan') && c)
     return `<div class="fvks">${bilanRows(R, c)
-      .map(([l, v, a, b, d]) => `<div class="fvk"><span>${l}</span><div class="rvk"><b>${isFinite(v) ? nf(v, d) : '–'}</b></div></div>`)
+      .map(([l, v, a, b, d]) => `<div class="fvk"><span>${l}</span><div class="rvk"><b>${isFinite(v) ? (d === 3 ? dF(v) : nf(v, d)) : '–'}</b></div></div>`)
       .join('')}</div>`;
   if (p.querySelector('[data-add="malts"]')) return T.malts.length ? rvT(['#', 'Malt', '%', 'Poids'], T.malts) : '';
   if (p.querySelector('[data-add="hops"]'))
@@ -4970,7 +5223,7 @@ function newRandom(R) {
 }
 /* écran affiché (réaffiché au changement de langue : les valeurs traduites par tx() dans les champs ne le sont pas par le DOM) */
 let CURSCR = 'conception';
-/* 6.14.20 : petits écrans (≤ 768 px) — menu replié derrière le bouton ☰ (#navtog), refermé au choix d'un écran */
+/* menu replié derrière le bouton ☰ (#navtog), refermé au choix d'un écran — petits écrans en 6.14.20, toutes largeurs depuis la 6.14.35 */
 function navOpen(on) {
   const h = document.querySelector('header'),
     b = document.getElementById('navtog');
@@ -4994,11 +5247,11 @@ function show(s) {
   newRowDrop();
   CURSCR = s;
   bxUnlock();
+  /* 6.15.6 : une icône devant chaque ligne du menu ; « Documentation » écrit après son icône */
   $('#nav').innerHTML = Object.entries(SCR)
-    .map(([k, [l]]) =>
-      k === 'doc'
-        ? `<button data-s="doc" class="navdoc${k === s ? ' on' : ''}" title="Documentation" aria-label="Documentation">${ic('bookopen')}</button>`
-        : `<button data-s="${k}"${k === s ? ' class="on"' : ''}>${l}</button>`
+    .map(
+      ([k, [l]]) =>
+        `<button data-s="${k}"${k === 'doc' ? ` class="navdoc${k === s ? ' on' : ''}"` : k === s ? ' class="on"' : ''}>${ic(NAVIC[k])}<span>${l}</span></button>`
     )
     .join('');
   applyTheme();
@@ -5247,7 +5500,7 @@ document.addEventListener('input', e => {
               .join('')
           : '';
     } else if (d.wf === 'l') {
-      x.l = Math.max(0, parseFloat(t.value) || 0);
+      x.l = Math.max(0, vIn(parseFloat(t.value) || 0));
       wnorm();
     } else x.p = Math.max(0, parseFloat(t.value) || 0);
     fillMin();
@@ -5297,7 +5550,7 @@ document.addEventListener('input', e => {
     /* 6.9.0 : DI cible / IBU cible saisies — le curseur du bilan suit la cible (sans recalcul) ; la recette est
        recalculée au relâchement (événement change : flèches relâchées, Entrée, sortie du champ) */
     if (d.r === 'ogT' || d.r === 'ibuT') {
-      const v = parseFloat(t.value);
+      const v = d.r === 'ogT' ? dIn(parseFloat(t.value)) : parseFloat(t.value);
       if (!isNaN(v)) {
         R[d.r] = v;
         tgtCursor(d.r === 'ogT' ? 'og' : 'ibu', v);
@@ -5310,7 +5563,9 @@ document.addEventListener('input', e => {
       : ['sucre', 'tcarbo'].includes(d.r)
         ? t.value === ''
           ? ''
-          : parseFloat(t.value)
+          : d.r === 'tcarbo'
+            ? tIn(parseFloat(t.value))
+            : parseFloat(t.value)
         : t.value;
     /* 6.7.0 : la date de brassage renseignée déduit les composants du stock (une fois) ; effacée, elle les remet */
     if (d.r === 'date') {
@@ -5340,11 +5595,12 @@ document.addEventListener('input', e => {
       const m = (ORG.find(x => 's_' + x[0] === d.o) || [0, 0, 99])[2];
       v = Math.max(0, Math.min(m, parseFloat(v) || 0));
     }
+    if ((d.o === 'di' || d.o === 'df') && v !== '' && !isNaN(parseFloat(v))) v = String(dIn(parseFloat(v)));
     R.org[d.o] = v;
     updOrg();
     save();
   } else if (d.e) {
-    S.kv.equip[d.e] = d.e === 'name' ? t.value : parseFloat(t.value) || 0;
+    S.kv.equip[d.e] = d.e === 'name' ? t.value : eIn(d.e, parseFloat(t.value) || 0);
     refresh();
     updParams();
     save();
@@ -5352,14 +5608,14 @@ document.addEventListener('input', e => {
     const E = S.kv.equip;
     E.w = E.w || {};
     if (t.value.trim() === '') delete E.w[d.w];
-    else E.w[d.w] = parseFloat(t.value) || 0;
+    else E.w[d.w] = UVK[d.w] ? uvIn(d.w, parseFloat(t.value) || 0) : parseFloat(t.value) || 0;
     updWater();
     save();
   } else if (d.calc) {
     const E = S.kv.equip;
     E.calc = E.calc || {};
     if (t.value.trim() === '') delete E.calc[d.calc];
-    else E.calc[d.calc] = parseFloat(t.value) || 0;
+    else E.calc[d.calc] = /t$/.test(d.calc) ? tIn(parseFloat(t.value) || 0) : vIn(parseFloat(t.value) || 0);
     updCalc();
     save();
   } else if (d.cf) {
@@ -5368,7 +5624,7 @@ document.addEventListener('input', e => {
   } else if (d.pr !== undefined) {
     const row = ensureProc()[+d.pr].rows[+d.i];
     if (t.value.trim() === '') delete row[d.pf];
-    else row[d.pf] = Math.max(0, parseFloat(t.value) || 0);
+    else row[d.pf] = Math.max(0, vIn(parseFloat(t.value) || 0));
     updParams();
     save();
   } else if (d.pn !== undefined) {
@@ -5386,7 +5642,14 @@ document.addEventListener('input', e => {
     updParams();
     save();
   } else if (d.mi !== undefined) {
-    R.mash[d.mi][d.mf] = d.mf === 'k' ? t.value : t.value === '' ? '' : Math.max(0, parseFloat(t.value) || 0);
+    R.mash[d.mi][d.mf] =
+      d.mf === 'k'
+        ? t.value
+        : t.value === ''
+          ? ''
+          : d.mf === 't' /* 6.15.1 : température saisie dans l'unité choisie */
+            ? Math.max(0, tIn(parseFloat(t.value) || 0))
+            : Math.max(0, parseFloat(t.value) || 0);
     save();
   } else if (d.t) {
     let nv = num(t.value);
@@ -5395,7 +5658,7 @@ document.addEventListener('input', e => {
       nv = 0; /* prix vide → 0 */
       t.value = '0';
     }
-    S[d.t][d.i][d.c] = nv;
+    S[d.t][d.i][d.c] = ucIn(d.t, d.c, nv);
     if (d.c === 'stock' || (d.t === 'eaux' && d.c === 'type')) updCart();
     if (d.t === 'malts' && d.c === 'potentiel') {
       recalcMalts();
@@ -5421,7 +5684,7 @@ document.addEventListener('input', e => {
     });
     document.querySelectorAll(`.rin[data-k="${d.k}"][data-f="g"]`).forEach(el => {
       const i = +el.dataset.i;
-      el.value = d.k === 'malts' ? a[i].g / 1000 : a[i].g;
+      el.value = rgFld(d.k, a[i].g);
     });
     refresh();
     save();
@@ -5442,7 +5705,7 @@ document.addEventListener('input', e => {
             : '';
     } else if (d.f !== 'use') {
       v = Math.max(0, parseFloat(v) || 0);
-      if (d.k === 'malts' && d.f === 'g') v = Math.round(v * 1000);
+      if (d.f === 'g' && d.k !== 'yeasts' && d.k !== 'conso') v = rgIn(d.k, v);
       else if (d.k === 'yeasts' || d.f === 't') v = Math.floor(v);
     }
     r[d.f] = v;
@@ -5557,7 +5820,7 @@ document.addEventListener('change', e => {
   if (d.cq !== undefined) {
     const c = courList()[+d.cq];
     if (c) {
-      c.q = Math.max(0, +e.target.value || 0);
+      c.q = Math.max(0, cQIn(c.t, +e.target.value || 0));
       c.r = { manuel: c.q };
       save();
       const x = $('#cpx' + d.cq),
@@ -5590,7 +5853,7 @@ document.addEventListener('change', e => {
   }
   if (d.f && d.f !== 'n' && d.f !== 'use') {
     const x = S.kv.recipe[d.k][d.i][d.f];
-    e.target.value = d.k === 'malts' && d.f === 'g' ? x / 1000 : x;
+    e.target.value = d.f === 'g' ? rgFld(d.k, x) : x;
   }
 });
 window.onerror = (m, u, l) => {
@@ -5871,11 +6134,11 @@ if (typeof document !== 'undefined')
   const SEC = ['V', 'D', 'T'],
     au = k =>
       k === 'init'
-        ? '(température du premier palier − température initiale) ÷ chauffe (°C/min).'
+        ? tLab('(température du premier palier − température initiale) ÷ chauffe (°C/min).')
         : k === 'rinse'
           ? '(température du palier Rinçage / Recirculation − température initiale) ÷ chauffe × (volume d’eau de rinçage ÷ volume d’eau d’empâtage).'
           : /^r:/.test(k || '')
-            ? '(température du palier − température de la ligne précédente) ÷ chauffe (°C/min).'
+            ? tLab('(température du palier − température de la ligne précédente) ÷ chauffe (°C/min).')
             : 'Durée de la ligne correspondante du tableau « Paliers d’empâtage » de la Conception.';
   const CS = {
     malts: 'poids (kg) × prix/kg de la bibliothèque',
@@ -5932,7 +6195,7 @@ if (typeof document !== 'undefined')
     if (m && S.elec[+m[1]]) return 'Durée calculée : ' + au(S.elec[+m[1]].auto);
     for (const [r, t] of ID) if (r.test(id)) return t;
     if (el.closest('#costs')) return 'Total des coûts de cette catégorie pour la recette en cours.';
-    if (/^cpx\d+$/.test(id)) return 'Estimation (€) = quantité à acheter × prix unitaire de la base.';
+    if (/^cpx\d+$/.test(id)) return 'Estimation (' + cur() + ') = quantité à acheter × prix unitaire de la base.';
     if (el.closest('.mr')) {
       return el.classList.contains('nm')
         ? 'Minéral ajouté automatiquement d’après la ligne « Ajout de minéraux » de l’eau.'
@@ -5962,27 +6225,27 @@ if (typeof document !== 'undefined')
   window.roTip = tip;
   let tm = null,
     box = null,
-    cur = null;
+    tipEl = null;
   const hide = () => {
     clearTimeout(tm);
     tm = null;
-    cur = null;
+    tipEl = null;
     if (box) box.style.display = 'none';
   };
   document.addEventListener('mouseover', e => {
     const el = e.target.closest && e.target.closest('input[readonly]');
-    if (!el || el === cur) return;
+    if (!el || el === tipEl) return;
     hide();
-    cur = el;
+    tipEl = el;
     if (el.title) {
       el.dataset.tip0 = el.title;
       el.removeAttribute('title');
     }
     tm = setTimeout(() => {
-      if (!cur) return;
+      if (!tipEl) return;
       let t;
       try {
-        t = tip(cur);
+        t = tip(tipEl);
       } catch (x) {
         t = 'Champ en lecture seule.';
       }
@@ -5993,7 +6256,7 @@ if (typeof document !== 'undefined')
       }
       box.textContent = t;
       box.style.display = 'block';
-      const r = cur.getBoundingClientRect(),
+      const r = tipEl.getBoundingClientRect(),
         bw = box.offsetWidth,
         bh = box.offsetHeight;
       let x = Math.min(Math.max(6, r.left), innerWidth - bw - 6),
@@ -6004,7 +6267,7 @@ if (typeof document !== 'undefined')
     }, 500);
   });
   document.addEventListener('mouseout', e => {
-    if (cur && !(e.relatedTarget && cur.contains && cur.contains(e.relatedTarget))) hide();
+    if (tipEl && !(e.relatedTarget && tipEl.contains && tipEl.contains(e.relatedTarget))) hide();
   });
   ['scroll', 'mousedown', 'keydown'].forEach(n => document.addEventListener(n, hide, true));
 })();

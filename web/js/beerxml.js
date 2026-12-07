@@ -47,7 +47,7 @@ let BXO = { noCreate: false, src: '', unk: [], rec: [], cur: '' };
 const bxInfo = (t, m) =>
   t === 'malts'
     ? [
-        m.ebc ? 'couleur ' + m.ebc + ' EBC' : '',
+        m.ebc ? 'couleur ' + cF(m.ebc) : '',
         m.potentiel ? 'rendement ≈ ' + Math.round(m.potentiel / 3.846) + ' %' : '',
         m.maltier || ''
       ]
@@ -575,14 +575,13 @@ function bxTip(R, k) {
           x =>
             x.n +
             ' — ' +
-            nf((+x.g || 0) / 1000, 3) +
-            ' kg' +
+            kF((+x.g || 0) / 1000, 3) +
             (tot ? ' (' + nf(((+x.g || 0) / tot) * 100, 0) + ' %)' : '')
         )
-      : a.map(x => x.n + ' — ' + nf(+x.g || 0, 1) + ' g · ' + tx(x.use || '') + (x.t ? ' ' + x.t + ' min' : ''));
+      : a.map(x => x.n + ' — ' + gF(+x.g || 0, 1) + ' · ' + tx(x.use || '') + (x.t ? ' ' + x.t + ' min' : ''));
   /* infobulle sur plusieurs lignes : traduite ici, morceau par morceau (le traducteur de la page compare le texte entier) */
   return hh(
-    tx(k === 'malts' ? 'Malts (' + nf(tot / 1000, 3) + ' kg)' : 'Houblons (' + nf(tot, 1) + ' g)') + '\n' + l.join('\n')
+    tx(k === 'malts' ? 'Malts (' + kF(tot / 1000, 3) + ')' : 'Houblons (' + gF(tot, 1) + ')') + '\n' + l.join('\n')
   ).replace(/\n/g, '&#10;');
 }
 function bxCards(L, flt) {
@@ -595,7 +594,7 @@ function bxCards(L, flt) {
       ['og', 'DI'],
       ['fg', 'DF'],
       ['ibu', 'IBU'],
-      ['ebc', 'EBC'],
+      ['ebc', UN('col')],
       ['abv', 'ABV %'],
       ['malts', 'Malts'],
       ['hops', 'Houblons']
@@ -609,8 +608,8 @@ function bxCards(L, flt) {
     return `<div class="bcard${r.imp ? ' imp' : ''}${bxLand() ? ' land' : ''}" data-bi="${i}" title="Consulter la recette (lecture seule)"><div class="bact">${r.imp ? '' : `<button data-bedit="${i}" title="Modifier : ouvrir dans la conception">✎</button>`}${bxNeedRel(r) ? bxRelBtn(i) : ''}${bxOutBtns(i)}<button data-bcopy="${i}" title="Copier la recette (pour la modifier)">📄</button><button class="x" data-bdel="${i}" title="Supprimer">✕</button></div>
  <div class="bglass">${bxMug(bxColor(c.ebc))}</div><div class="bbody"><h4>${hh(r.name)}</h4><div class="bs">${hh((r.style || '').replace(/^\d+[A-Za-z]?\s+/, '')) || '&nbsp;'}</div><div class="bs">${bxType(R.impd && R.impd.type)}</div>
  <div class="bs bbr"><input class="bxb" data-bbr="${i}" size="${Math.max(8, String(r.brasseur || '-').length + 1)}" value="${esc(r.brasseur || '-')}" readonly tabindex="-1" title="Brasseur">${R.date ? '<span class="okc" title="Brassé le ' + fd(R.date) + '">✔</span>' : ''}</div>
- <div class="bmeta"><span title="${bxTip(R, 'malts')}">🌾 ${nm}</span><span title="${bxTip(R, 'hops')}">🌿 ${nh}</span><span title="Volume">💧 ${nf(r.vol, 1)} L</span></div>
- <div class="bnum"><div><b>${nf(c.og, 3)}</b><span>DI</span></div><div><b>${nf(c.fg, 3)}</b><span>DF</span></div><div><b>${nf(c.ibu, 0)}</b><span>IBU</span></div><div><b>${nf(c.abv, 1)} %</b><span>Alcool</span></div></div></div></div>`;
+ <div class="bmeta"><span title="${bxTip(R, 'malts')}">🌾 ${nm}</span><span title="${bxTip(R, 'hops')}">🌿 ${nh}</span><span title="Volume">💧 ${vF(r.vol, 1)}</span></div>
+ <div class="bnum"><div><b>${dF(c.og)}</b><span>DI</span></div><div><b>${dF(c.fg)}</b><span>DF</span></div><div><b>${nf(c.ibu, 0)}</b><span>IBU</span></div><div><b>${nf(c.abv, 1)} %</b><span>Alcool</span></div></div></div></div>`;
   };
   BXC = { L, n: Math.min(L.length, BXN), card };
   const cards = L.slice(0, BXC.n).map(card).join('');

@@ -185,7 +185,8 @@ function arPrompt(L, lang) {
       (arEx(t) ? P.ex + arEx(t) + '\n' : '') +
       '\n';
   }
-  return s.trim();
+  /* 6.15.7 : prix dans la devise choisie (Paramètres › Unités) */
+  return typeof cur === 'function' ? s.trim().replace(/€/g, cur()) : s.trim();
 }
 /* changement de langue : le prompt affiché est régénéré dans la nouvelle langue */
 document.addEventListener('change', e => {

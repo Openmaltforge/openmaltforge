@@ -290,8 +290,8 @@
           <figcaption>En-tête : menu des écrans, bouton « Sauvegarder », voyant de la base, interrupteur clair / sombre et documentation.</figcaption>
         </figure>
         <ul>
-          <li><b>Menu</b> : Conception, Bibliothèque, les bases (Malts, Houblons, Levures, Eaux, Styles, Ingrédients, Consommables), HTML, Étiquettes, Feuille de brassage, Paramètres, puis l’icône <b>Documentation</b> (livre ouvert) qui affiche cette page.</li>
-          <li><b>Petits écrans</b> (tablette, téléphone, fenêtre réduite) : l’affichage s’adapte à la largeur ; sous 768 px, le menu se replie derrière le bouton <b>☰</b> en haut à gauche, et les grands tableaux défilent horizontalement dans leur section.</li>
+          <li><b>Menu</b> (bouton <b>☰</b> en haut à gauche, qui ouvre la liste des écrans, chacun précédé de son icône ; elle se referme au choix d’un écran ou au clic ailleurs) : Conception, Bibliothèque, les bases (Malts, Houblons, Levures, Eaux, Styles, Ingrédients, Consommables), HTML, Étiquettes, Feuille de brassage, Paramètres, puis <b>Documentation</b> (livre ouvert), qui affiche cette page.</li>
+          <li><b>Petits écrans</b> (tablette, téléphone, fenêtre réduite) : l’affichage s’adapte à la largeur ; les grands tableaux défilent horizontalement dans leur section.</li>
           <li><b>Sauvegarder</b> (bouton jaune à disquette, sans texte ; infobulle « Enregistrer les données ») : enregistre immédiatement toutes les données dans la base. Une sauvegarde automatique a lieu aussi (5 minutes par défaut, réglable dans Paramètres › Réglages).</li>
           <li><b>Voyant « Base : openmaltforge »</b> (nom de la base ouverte, sans « .sqlite ») : vert quand tout est enregistré. En cas de problème (programme fermé, écriture refusée), un avertissement orange s’affiche ; un clic relance l’enregistrement.</li>
           <li><b>Zone de notifications</b> (sous le menu) : messages temporaires en vert (enregistrement, calcul), erreurs en rouge, avertissements persistants en orange (par exemple un ratio d’empâtage trop élevé pour la cuve). Plusieurs messages s’affichent côte à côte.</li>
@@ -578,6 +578,7 @@
           <li>Cinq <b>présentations</b> : Classique, Fiche à remplir, Affiche rock, Pas à pas, Journal de bord.</li>
           <li>Couleurs du cadre / accent, du fond et de la police ; choix de la police (chaque nom affiché dans sa police).</li>
           <li>On peut <b>saisir directement dans la feuille</b> : volumes, densités et paliers réellement obtenus, et des notes de brassage ; tout est enregistré avec la recette.</li>
+          <li>La <b>courbe de température</b> indique l’unité choisie (°C ou °F) à côté de chaque température : graduations et paliers.</li>
           <li><b>Imprimer / PDF</b>.</li>
         </ul>
 
@@ -600,7 +601,7 @@
           <li><b>Polices de caractères</b> : polices Google Fonts stockées dans la base ; <b>Importer</b> (plusieurs fichiers à la fois), filtre, aperçu au survol. Les polices de l’interface, marquées d’un cadenas, ne peuvent pas être supprimées ; à la suppression d’une autre police, une fenêtre propose une police de remplacement.</li>
           <li><b>Calculs › Température</b> : température d’un mélange de <b>liquide froid</b> et de <b>liquide chaud</b>, chacun avec son volume (L) et sa température (°C). Par défaut : 6 L de liquide froid à −16 °C et, pour le liquide chaud, le moût du fermenteur moins 6 L à 95 °C. Un liquide froid à 0 °C ou moins est traité comme de la glace (il faut la fondre puis la réchauffer). Une case vide reprend la valeur par défaut. Le résultat s’affiche en jaune, comme le total des besoins en électricité. Les sections <b>Calculs</b> et <b>Contactez-moi</b> se trouvent sous <b>Polices de caractères</b>.</li>
           <li><b>Contactez-moi</b> : l’adresse du développeur, <code>openmaltforge@pm.me</code> (clic = nouveau message dans votre messagerie, <b>Copier</b> = adresse dans le presse-papiers), pour une question, une idée ou un problème.</li>
-          <li><b>Unités</b> : section en préparation (désactivée).</li>
+          <li><b>Unités</b> : un bouton par grandeur : densité (SG ou Plato), couleur (EBC ou SRM), température (°C ou °F), volume (litre, gallon US ou gallon impérial), poids (kg ou livre) et carbonatation (volumes de CO₂ ou g/L). L’unité choisie s’applique à l’affichage et à la saisie dans tous les écrans ; la base garde toujours les unités métriques (SG, EBC, °C, L, kg…), le changement d’unité ne modifie donc aucune donnée. En livres, les grammes (houblons, ingrédients, minéraux, sucre) passent en onces et les prix au lb / à l’oz ; les grandeurs par kg (ratio d’empâtage, occupation, rétention, absorption) suivent le volume et le poids (ex. gal/lb). Dernière ligne, <b>Devise</b> : le symbole de la devise (« € » par défaut ; champ vide = « € »), affiché dans tous les écrans (coûts, prix, courses, électricité) ; les montants ne sont pas convertis.</li>
           <li><b>À rechercher</b> (visible seulement si nécessaire) : ingrédients rencontrés lors d’un import (PDF Brewfather / BeerSmith) et absents de la base. Chaque ingrédient est une pastille (sa croix le retire ; <b>Tout effacer</b> vide la liste) ; un ingrédient disparaît de lui-même dès qu’il existe dans la base. <b>Génération du prompt</b> : le texte affiché est construit automatiquement, dans la langue de l’interface (il est régénéré quand vous changez de langue) :
             <ul>
               <li>une introduction qui présente la mission (rechercher les données de chaque ingrédient sur Internet et produire des fichiers CSV) ;</li>

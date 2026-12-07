@@ -81,6 +81,31 @@ function i18nT(s) {
 }
 function T1(s) {
   const D = TXD;
+  /* 6.15.1 : texte en °F (unité choisie) traduit par la clé en °C */
+  if (s.includes('°F')) {
+    const r = i18nT(s.replace(/°F/g, '°C'));
+    if (r !== null) return r.replace(/°C/g, '°F');
+  }
+  /* 6.15.7 : texte avec le symbole de devise choisi traduit par sa clé en « € » */
+  const cs = typeof cur === 'function' ? cur() : '€';
+  if (cs !== '€') {
+    const re = new RegExp('(?<![\\p{L}])' + cs.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '(?![\\p{L}])', 'gu');
+    if (re.test(s)) {
+      const r = i18nT(s.replace(re, '€'));
+      if (r !== null) return r.replace(/€/g, cs);
+    }
+  }
+  /* 6.15.3 : texte en livres / onces (unité choisie) traduit par la clé en kg / g */
+  if (/(^|[^\p{L}])(lb|oz)(?![\p{L}])/u.test(s)) {
+    const r = i18nT(s.replace(/(^|[^\p{L}])lb(?![\p{L}])/gu, '$1kg').replace(/(^|[^\p{L}])oz(?![\p{L}])/gu, '$1g'));
+    if (r !== null)
+      return r.replace(/(^|[^\p{L}])kg(?![\p{L}])/gu, '$1lb').replace(/(^|[^\p{L}])g(?![\p{L}\/’'])/gu, '$1oz');
+  }
+  /* 6.15.2 : texte en gallons (unité choisie) traduit par la clé en litres */
+  if (/(^|[^\p{L}])gal(?![\p{L}])/u.test(s)) {
+    const r = i18nT(s.replace(/(^|[^\p{L}])gal(?![\p{L}])/gu, '$1L'));
+    if (r !== null) return r.replace(/(^|[^\p{L}])L(?![\p{L}’'])/gu, '$1gal');
+  }
   let nums = s.match(NUMRE) || [],
     key = s.replace(NUMRE, '{}'),
     v = D.ex.get(key);

@@ -279,8 +279,8 @@
           <figcaption>Intestazione: menu delle schermate, pulsante «Salva», spia del database, interruttore chiaro / scuro e documentazione.</figcaption>
         </figure>
         <ul>
-          <li><b>Menu</b>: Progettazione, Libreria, i database (Malti, Luppoli, Lieviti, Acque, Stili, Ingredienti, Consumabili), HTML, Etichette, Scheda di cotta, Impostazioni, poi l’icona <b>Documentazione</b> (libro aperto) che mostra questa pagina).</li>
-          <li><b>Schermi piccoli</b> (tablet, telefono, finestra ridotta): la visualizzazione si adatta alla larghezza; sotto i 768 px, il menu si raccoglie dietro il pulsante <b>☰</b> in alto a sinistra, e le tabelle grandi scorrono orizzontalmente nella loro sezione.</li>
+          <li><b>Menu</b> (pulsante <b>☰</b> in alto a sinistra, che apre l’elenco delle schermate, ognuna preceduta dalla sua icona; si chiude scegliendo una schermata o con un clic altrove): Progettazione, Libreria, i database (Malti, Luppoli, Lieviti, Acque, Stili, Ingredienti, Consumabili), HTML, Etichette, Scheda di cotta, Impostazioni, poi <b>Documentazione</b> (libro aperto), che mostra questa pagina.</li>
+          <li><b>Schermi piccoli</b> (tablet, telefono, finestra ridotta): la visualizzazione si adatta alla larghezza; le tabelle grandi scorrono orizzontalmente nella loro sezione.</li>
           <li><b>Salva</b> (pulsante giallo con un dischetto, senza testo; suggerimento «Salva i dati»): scrive subito tutti i dati nel database. Avviene anche un salvataggio automatico (ogni 5 minuti per impostazione predefinita, regolabile in Impostazioni › Preferenze).</li>
           <li><b>Spia «Database: openmaltforge»</b> (nome del database aperto, senza «.sqlite»): verde quando tutto è salvato. In caso di problema (programma chiuso, scrittura rifiutata) compare un avviso arancione; un clic ritenta il salvataggio.</li>
           <li><b>Area delle notifiche</b> (sotto il menu): messaggi temporanei in verde (salvataggio, calcolo), errori in rosso, avvisi persistenti in arancione (per esempio un rapporto d’ammostamento troppo alto per il tino). Più messaggi vengono mostrati uno accanto all’altro.</li>
@@ -567,6 +567,7 @@
           <li>Cinque <b>presentazioni</b>: Classico, Scheda da compilare, Locandina rock, Passo dopo passo, Diario di cotta.</li>
           <li>Colori della cornice / accento, dello sfondo e del carattere; scelta del carattere (ogni nome mostrato nel proprio carattere).</li>
           <li>Si può <b>scrivere direttamente nella scheda</b>: volumi, densità e soste realmente ottenuti, e note di cotta; tutto viene salvato con la ricetta.</li>
+          <li>La <b>curva di temperatura</b> indica l’unità scelta (°C o °F) accanto a ogni temperatura: scala e soste.</li>
           <li><b>Stampa / PDF</b>.</li>
         </ul>
 
@@ -589,7 +590,7 @@
           <li><b>Caratteri</b>: caratteri Google Fonts salvati nel database; <b>Importa</b> (più file alla volta), filtro, anteprima al passaggio del mouse. I caratteri dell’interfaccia, segnati da un lucchetto, non possono essere eliminati; quando si elimina un altro carattere, una finestra propone un carattere sostitutivo.</li>
           <li><b>Calcoli › Temperatura</b>: temperatura di una miscela di <b>liquido freddo</b> e <b>liquido caldo</b>, ciascuno con il suo volume (L) e la sua temperatura (°C). Per impostazione predefinita: 6 L di liquido freddo a −16 °C e, come liquido caldo, il mosto del fermentatore meno 6 L a 95 °C. Un liquido freddo a 0 °C o meno è trattato come ghiaccio (va sciolto e poi riscaldato). Una casella vuota riprende il valore predefinito. Il risultato appare in giallo, come il totale dell’elettricità. Le sezioni <b>Calcoli</b> e <b>Contattami</b> si trovano sotto <b>Caratteri</b>.</li>
           <li><b>Contattami</b>: l’indirizzo dello sviluppatore, <code>openmaltforge@pm.me</code> (clic = nuovo messaggio nella tua posta, <b>Copia</b> = indirizzo negli appunti), per una domanda, un’idea o un problema.</li>
-          <li><b>Unità</b>: sezione in preparazione (disattivata).</li>
+          <li><b>Unità</b>: un pulsante per grandezza: densità (SG o Plato), colore (EBC o SRM), temperatura (°C o °F), volume (litro, gallone US o gallone imperiale), peso (kg o libbra) e carbonazione (volumi di CO₂ o g/L). L’unità scelta si applica alla visualizzazione e all’inserimento in tutte le schermate; il database conserva sempre le unità metriche (SG, EBC, °C, L, kg…), quindi cambiare unità non modifica alcun dato. In libbre, i grammi (luppoli, ingredienti, minerali, zucchero) diventano once e i prezzi per lb / oz; le grandezze per kg (rapporto di ammostamento, ingombro, ritenzione, assorbimento) seguono volume e peso (es. gal/lb). Ultima riga, <b>Valuta</b>: il simbolo della valuta («€» per impostazione predefinita; campo vuoto = «€»), mostrato in tutte le schermate (costi, prezzi, spesa, elettricità); gli importi non vengono convertiti.</li>
           <li><b>Da cercare</b> (visibile solo se necessario): ingredienti trovati durante un’importazione (PDF Brewfather / BeerSmith) e assenti dal database. Ogni ingrediente è un’etichetta (la sua croce lo toglie; <b>Cancella tutto</b> svuota l’elenco); un ingrediente scompare da solo appena esiste nel database. <b>Generazione del prompt</b>: il testo mostrato è costruito automaticamente, nella lingua dell’interfaccia (viene rigenerato quando cambi lingua):
             <ul>
               <li>un’introduzione che presenta il compito (cercare su Internet i dati di ogni ingrediente e produrre file CSV);</li>

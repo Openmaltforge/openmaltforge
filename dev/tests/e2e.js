@@ -161,7 +161,7 @@ async function newPage(url, { init, viewport } = {}) {
 /* la base est chargée par le serveur dès l'ouverture : on attend que l'application soit prête */
 const openDb = async page => {
   await page.waitForFunction(() => typeof READY !== 'undefined' && READY, null, { timeout: 15000 });
-  await page.waitForSelector('#nav button.on');
+  await page.waitForSelector('#nav button.on', { state: 'attached' });
   /* les tests attendent une écriture immédiate : on passe la sauvegarde automatique (5 min par défaut) à « après chaque modification » */
   await page.evaluate(() => {
     S.kv.equip.autoMin = 0;
@@ -173,6 +173,8 @@ const openDb = async page => {
 const settle = page =>
   page.waitForFunction(() => !PEND && !window.__fsa.busy, null, { timeout: 15000 }).then(() => wait(50));
 const nav = async (page, k) => {
+  /* 6.14.35 : menu « hamburger » — on l'ouvre avant de choisir l'écran */
+  if (!(await page.$('header.navopen'))) await page.click('#navtog');
   await page.click(`#nav button[data-s="${k}"]`);
   await wait(150);
 };
@@ -4287,35 +4289,104 @@ check(
         show('params');
         await new Promise(r => setTimeout(r, 100));
         const p = () => document.querySelector('#unitsp');
-        /* section verrouillée : grisée, contrôles désactivés, aucun changement possible */
-        out.lock = p().classList.contains('lock') && p().hasAttribute('inert') && [...p().querySelectorAll('button,select')].every(x => x.disabled) && +getComputedStyle(p()).opacity < 0.6;
-        const u0 = JSON.stringify(E.units);
-        p().querySelector('[data-usys="us"]').click();
-        out.lockNo = JSON.stringify(E.units) === u0;
-        UNITS_LOCKED = false; /* test du fonctionnement sous-jacent */
-        unitsRefresh();
-        out.rows = p() && p().querySelectorAll('.urow').length;
-        out.h = p() && /Unités/.test(p().querySelector('h3').textContent);
-        out.m = p().querySelector('[data-usys].on').dataset.usys;
-        p().querySelector('[data-usys="us"]').click();
-        out.us = E.units.temp === '°F' && E.units.vol === 'Gallon US' && E.units.pres === 'PSI' && p().querySelector('[data-usys="us"]').classList.contains('on');
+        /* 6.15.0 : section active (plus grisée), 9 lignes à boutons, plus de saisie de densité / couleur du grain / houblon ni de
+           boutons Métrique / Imperial / US ; densité et couleur converties dans tous les écrans, la base garde SG / EBC */
+        out.open = !p().classList.contains('lock') && !p().hasAttribute('inert') && ![...p().querySelectorAll('button')].some(x => x.disabled);
+        out.rows = [...p().querySelectorAll('.urow')].map(r => r.querySelector('.ul').textContent).join('|');
+        out.nosys = !p().querySelector('[data-usys], select');
+        out.h = /Unités/.test(p().querySelector('h3').textContent);
+        out.def = [...p().querySelectorAll('button.on')].map(b => b.textContent).join('|');
+        const R = S.kv.recipe, og0 = R.ogT;
+        p().querySelector('[data-ukb="dens"][data-uv="Plato (°P)"]').click();
+        p().querySelector('[data-ukb="col"][data-uv="SRM"]').click();
+        out.saved = E.units.dens === 'Plato (°P)' && E.units.col === 'SRM';
+        show('conception');
+        await new Promise(r => setTimeout(r, 300));
+        const t = document.querySelector('input[data-r="ogT"]');
+        out.tgt = +t.value === +sgPlato(og0).toFixed(1) && /°P/.test(t.parentElement.textContent);
+        out.bil = / °P$/.test(document.querySelector('#bilan .bl b').textContent) && / SRM$/.test(document.querySelector('#bilan .cbar .bl b').textContent);
+        out.base = R.ogT === og0;
+        /* 6.15.1 : température en °F (paliers), base en °C */
+        show('params');
+        await new Promise(r => setTimeout(r, 100));
+        p().querySelector('[data-ukb="temp"][data-uv="°F"]').click();
+        show('conception');
+        await new Promise(r => setTimeout(r, 300));
+        const mi = R.mash.findIndex(x => x.t !== '' && x.t != null), t0c = R.mash[mi].t,
+          mt = document.querySelector(`.mtab input[data-mi="${mi}"][data-mf="t"]`);
+        out.tf = document.querySelector('.mtab th:nth-child(2)').textContent === '°F' && +mt.value === +((t0c * 9) / 5 + 32).toFixed(1) && R.mash[mi].t === t0c;
+        show('params');
+        await new Promise(r => setTimeout(r, 100));
         p().querySelector('[data-ukb="temp"][data-uv="°C"]').click();
-        out.cus = E.units.temp === '°C' && !p().querySelector('[data-usys].on');
-        const s = p().querySelector('select[data-uk="vol"]');
-        s.value = 'Litre';
-        s.dispatchEvent(new Event('change', { bubbles: true }));
-        out.sel = E.units.vol === 'Litre';
-        p().querySelector('[data-usys="imperial"]').click();
-        out.imp = E.units.vol === 'Gallon impérial' && E.units.alt === 'Pieds';
+        /* 6.15.2 : volume en gallons US : 5 gal saisis = 18,93 L en base */
+        p().querySelector('[data-ukb="vol"][data-uv="Gallon US"]').click();
+        show('conception');
+        await new Promise(r => setTimeout(r, 300));
+        const vv = document.querySelector('input[data-e="vol"]'), vol0 = E.vol;
+        out.vg0 = +vv.value === +(vol0 / 3.785411784).toFixed(3) && /\(gal\)/.test(vv.parentElement.textContent);
+        vv.value = '5';
+        vv.dispatchEvent(new Event('input', { bubbles: true }));
+        vv.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise(r => setTimeout(r, 200));
+        out.vg = out.vg0 && Math.abs(E.vol - 18.927) < 0.01;
+        E.vol = vol0;
+        show('params');
+        await new Promise(r => setTimeout(r, 100));
+        /* 6.15.3 : poids en livres : 10 lb saisies = 4 536 g en base ; ratio 3 L/kg = 0,36 gal/lb */
+        p().querySelector('[data-ukb="poids"][data-uv="Livre (lb)"]').click();
+        show('conception');
+        await new Promise(r => setTimeout(r, 300));
+        const mg = document.querySelector('.rin[data-k="malts"][data-f="g"]'), g0 = R.malts[0] && R.malts[0].g, rr = document.querySelector('#ratioro');
+        out.lb0 = !!mg && +mg.value === +(g0 / 453.59237).toFixed(3) && +rr.value === +((E.ratio / 3.785411784) * 0.45359237).toFixed(3) && /gal\/lb/.test(rr.closest('label').textContent);
+        if (mg) {
+          mg.value = '10';
+          mg.dispatchEvent(new Event('input', { bubbles: true }));
+          await new Promise(r => setTimeout(r, 200));
+        }
+        out.lb = out.lb0 && R.malts[0].g === 4536;
+        if (R.malts[0]) R.malts[0].g = g0;
+        show('params');
+        await new Promise(r => setTimeout(r, 100));
+        p().querySelector('[data-ukb="poids"][data-uv="KG"]').click();
+        /* 6.15.7 : symbole de la devise « $ » : coûts de la Conception en $, vide = « € » */
+        const di = p().querySelector('#devin');
+        out.dev0 = di.value === '€';
+        di.value = '$';
+        di.dispatchEvent(new Event('change', { bubbles: true }));
+        show('conception');
+        await new Promise(r => setTimeout(r, 300));
+        const ct = document.getElementById('costs').textContent;
+        out.dev = out.dev0 && E.devise === '$' && /\$/.test(ct) && !/€/.test(ct) && [...document.querySelectorAll('#main th')].some(t => t.textContent === 'Coût ($)');
+        show('params');
+        await new Promise(r => setTimeout(r, 100));
+        p().querySelector('#devin').value = '';
+        p().querySelector('#devin').dispatchEvent(new Event('change', { bubbles: true }));
+        out.dev = out.dev && !('devise' in E) && cur() === '€';
+        /* 6.15.4 : carbonatation en g/L (× 1,977) */
+        p().querySelector('[data-ukb="carbo"][data-uv="g/L"]').click();
+        show('conception');
+        await new Promise(r => setTimeout(r, 300));
+        const rv = document.getElementById('r-vol');
+        out.co = !!rv && /\(g\/L\)/.test(rv.previousElementSibling.textContent) && Math.abs(parseFloat(rv.textContent.replace(',', '.')) / 1.977 - (co2res(+S.kv.recipe.tcarbo || 20) + (+S.kv.recipe.sucre || 0) / 4)) < 0.01;
+        show('params');
+        await new Promise(r => setTimeout(r, 100));
+        p().querySelector('[data-ukb="carbo"][data-uv="CO2-vol"]').click();
+        await new Promise(r => setTimeout(r, 100));
+        await new Promise(r => setTimeout(r, 100));
+        p().querySelector('[data-ukb="vol"][data-uv="Litre"]').click();
+        await new Promise(r => setTimeout(r, 100));
+        p().querySelector('[data-ukb="dens"][data-uv="SG (1.XXX)"]').click();
+        p().querySelector('[data-ukb="col"][data-uv="EBC"]').click();
         E.units = sv;
-        UNITS_LOCKED = true;
         unitsRefresh();
         show('labels');
         return out;
       });
       check(
-        'Paramètres › Unités : section désactivée (grisée, champs non modifiables) ; fonctionnement sous-jacent conservé',
-        o.lock && o.lockNo && o.rows === 12 && o.h && o.m === 'metric' && o.us && o.cus && o.sel && o.imp,
+        'Paramètres › Unités (6.15.0) : section active, 6 lignes (6.15.5 : pression, altitude, pouvoir diastatique masqués) ; densité Plato, couleur SRM, température °F, volume en gallons, poids en livres et carbonatation en g/L convertis ; symbole de la devise (6.15.7) à l’affichage, base inchangée',
+        o.open && o.h && o.nosys && o.saved && o.tgt && o.bil && o.base && o.tf && o.vg && o.lb && o.co &&
+          o.rows === 'Affichage de la densité|Couleur par défaut|Température|Volume|Poids|Carbonatation|Devise' && o.dev &&
+          o.def === 'SG (1.XXX)|EBC|°C|Litre|KG|CO2-vol',
         JSON.stringify(o)
       );
     }
@@ -4895,14 +4966,17 @@ check(
         S.biblio.pop();
         SORT.biblio = undefined;
         const nav = [...document.querySelectorAll('#nav button, #nav a.kofi')].map(x => x.textContent || x.dataset.s || x.id);
-        return { a, d, og, nav: nav.slice(-4), kofi: document.getElementById('dbst').nextElementSibling?.id === 'navdon' };
+        /* 6.15.6 : une icône devant chaque ligne du menu */
+        const navic = [...document.querySelectorAll('#nav button')].every(b => b.firstElementChild && b.firstElementChild.tagName === 'svg' && b.querySelector('span'));
+        return { a, d, og, navic, nav: nav.slice(-4), kofi: document.getElementById('dbst').nextElementSibling?.id === 'navdon' };
       });
       check(
-        'bibliothèque : tri (nom croissant par défaut, 1er clic sur Nom = décroissant) sur chaque colonne ; Paramètres en dernier onglet (suivi de l’icône Documentation)',
+        'bibliothèque : tri (nom croissant par défaut, 1er clic sur Nom = décroissant) sur chaque colonne ; Paramètres en dernier onglet (suivi de Documentation) ; icône devant chaque ligne du menu (6.15.6)',
         so.a !== 'AAA tri' &&
           so.d === 'AAA tri' &&
           so.og === 12 &&
-          so.nav[3] === 'doc' &&
+          so.nav[3] === 'Documentation' /* 6.15.6 : icône suivie du mot */ &&
+          so.navic &&
           so.nav[2] === 'Paramètres' &&
           so.nav[1] === 'Feuille de brassage' &&
           so.kofi,

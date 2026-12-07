@@ -279,8 +279,8 @@
           <figcaption>Header: screen menu, “Save” button, database indicator, light / dark switch and documentation.</figcaption>
         </figure>
         <ul>
-          <li><b>Menu</b>: Design, Library, the databases (Malts, Hops, Yeasts, Waters, Styles, Ingredients, Consumables), HTML, Labels, Brew sheet, Settings, then the <b>Documentation</b> icon (open book) that shows this page.</li>
-          <li><b>Small screens</b> (tablet, phone, narrow window): the display adapts to the width; below 768 px, the menu folds behind the <b>☰</b> button at the top left, and large tables scroll horizontally within their section.</li>
+          <li><b>Menu</b> (<b>☰</b> button at the top left, which opens the list of screens, each preceded by its icon; it closes when you pick a screen or click elsewhere): Design, Library, the databases (Malts, Hops, Yeasts, Waters, Styles, Ingredients, Consumables), HTML, Labels, Brew sheet, Settings, then <b>Documentation</b> (open book), which shows this page.</li>
+          <li><b>Small screens</b> (tablet, phone, narrow window): the display adapts to the width; large tables scroll horizontally within their section.</li>
           <li><b>Save</b> (yellow button with a floppy disk, no text; tooltip “Save the data”): immediately writes all the data to the database. An automatic save also takes place (every 5 minutes by default, adjustable in Settings › General settings).</li>
           <li><b>“Database: openmaltforge” indicator</b> (name of the open database, without “.sqlite”): green when everything is saved. If there is a problem (program closed, write refused), an orange warning appears; a click retries the save.</li>
           <li><b>Notification area</b> (under the menu): temporary messages in green (save, calculation), errors in red, persistent warnings in orange (for example a mash ratio too high for the tun). Several messages are shown side by side.</li>
@@ -567,6 +567,7 @@
           <li>Five <b>layouts</b>: Classic, Form to fill in, Rock poster, Step by step, Brew log.</li>
           <li>Colours of the frame / accent, the background and the font; choice of the font (each name shown in its own font).</li>
           <li>You can <b>type directly in the sheet</b>: volumes, gravities and rests actually obtained, and brewing notes; everything is saved with the recipe.</li>
+          <li>The <b>temperature curve</b> shows the chosen unit (°C or °F) next to each temperature: scale and rests.</li>
           <li><b>Print / PDF</b>.</li>
         </ul>
 
@@ -589,7 +590,7 @@
           <li><b>Fonts</b>: Google Fonts stored in the database; <b>Import</b> (several files at once), filter, preview on hover. The interface fonts, marked with a padlock, cannot be deleted; when another font is deleted, a dialog offers a replacement font.</li>
           <li><b>Calculations › Temperature</b>: temperature of a mix of <b>cold liquid</b> and <b>hot liquid</b>, each with its volume (L) and temperature (°C). By default: 6 L of cold liquid at −16 °C and, for the hot liquid, the fermenter wort minus 6 L at 95 °C. A cold liquid at 0 °C or below is treated as ice (it must be melted then warmed). An empty box takes the default value. The result is shown in yellow, like the electricity total. The <b>Calculations</b> and <b>Contact me</b> sections are below <b>Fonts</b>.</li>
           <li><b>Contact me</b>: the developer’s address, <code>openmaltforge@pm.me</code> (click = new message in your mail application, <b>Copy</b> = address to the clipboard), for a question, an idea or a problem.</li>
-          <li><b>Units</b>: section in preparation (disabled).</li>
+          <li><b>Units</b>: one button per quantity: gravity (SG or Plato), colour (EBC or SRM), temperature (°C or °F), volume (litre, US gallon or imperial gallon), weight (kg or pound) and carbonation (CO₂ volumes or g/L). The chosen unit applies to display and input on every screen; the database always keeps metric units (SG, EBC, °C, L, kg…), so changing the unit never alters any data. In pounds, grams (hops, ingredients, minerals, sugar) become ounces and prices are per lb / oz; per-kg quantities (mash ratio, grain displacement, retention, absorption) follow volume and weight (e.g. gal/lb). Last row, <b>Currency</b>: the currency symbol (“€” by default; empty field = “€”), shown on every screen (costs, prices, shopping list, electricity); amounts are not converted.</li>
           <li><b>To look up</b> (only shown when needed): ingredients found during an import (Brewfather / BeerSmith PDF) that are missing from the database. Each ingredient is a chip (its cross removes it; <b>Clear all</b> empties the list); an ingredient disappears by itself as soon as it exists in the database. <b>How the prompt is generated</b>: the text shown is built automatically, in the interface language (it is regenerated when you change language):
             <ul>
               <li>an introduction that states the task (look up each ingredient’s data on the Internet and produce CSV files);</li>

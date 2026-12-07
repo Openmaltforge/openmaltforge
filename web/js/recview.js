@@ -10,11 +10,11 @@ function rvRows(R, c) {
       n && !find(t, n) ? ' <span class="rvw" title="Absent de la base d’ingrédients">hors base</span>' : '';
   const malts = (R.malts || []).map(
     (m, i) =>
-      `<tr><td class="n">${i + 1}</td><td>${hh(m.n)}${miss('malts', m.n)}</td><td class="r">${tm ? nf((m.g / tm) * 100, 0) + ' %' : '–'}</td><td class="r">${nf(m.g / 1000, 3)} kg</td></tr>`
+      `<tr><td class="n">${i + 1}</td><td>${hh(m.n)}${miss('malts', m.n)}</td><td class="r">${tm ? nf((m.g / tm) * 100, 0) + ' %' : '–'}</td><td class="r">${kF(m.g / 1000, 3)}</td></tr>`
   );
   const hops = (R.hops || []).map(
     (h, i) =>
-      `<tr><td class="n">${i + 1}</td><td>${hh(h.n)}${miss('hops', h.n)}</td><td class="r">${nf(h.g, 1)} g</td><td>${hh(h.use || '')}</td><td class="r">${h.t === '' || h.t == null ? '–' : h.t + (h.use === 'Dry hop' ? ' j' : ' min')}</td><td class="r">${ibus[i] != null && !isNaN(+ibus[i]) ? nf(ibus[i], 1) : '–'}</td></tr>`
+      `<tr><td class="n">${i + 1}</td><td>${hh(h.n)}${miss('hops', h.n)}</td><td class="r">${gF(h.g, 1)}</td><td>${hh(h.use || '')}</td><td class="r">${h.t === '' || h.t == null ? '–' : h.t + (h.use === 'Dry hop' ? ' j' : ' min')}</td><td class="r">${ibus[i] != null && !isNaN(+ibus[i]) ? nf(ibus[i], 1) : '–'}</td></tr>`
   );
   const ys = (R.yeasts || []).map(
     y =>
@@ -22,13 +22,13 @@ function rvRows(R, c) {
   );
   const ings = (R.ings || []).map(
     x =>
-      `<tr><td>${hh(x.n)}${miss('ings', bxIngBase(x.n))}</td><td class="r">${x.g === '' || x.g == null ? '–' : nf(x.g, 1) + ' g'}</td></tr>`
+      `<tr><td>${hh(x.n)}${miss('ings', bxIngBase(x.n))}</td><td class="r">${x.g === '' || x.g == null ? '–' : gF(x.g, 1)}</td></tr>`
   );
   const mash = (R.mash || [])
     .filter(r => r.t !== '' && r.t != null)
     .map(
       r =>
-        `<tr><td>${hh(r.k)}</td><td class="r">${nf(r.t, 0)} °C</td><td class="r">${r.m === '' || r.m == null ? '–' : r.m + ' min'}</td></tr>`
+        `<tr><td>${hh(r.k)}</td><td class="r">${tF(r.t, 0)}</td><td class="r">${r.m === '' || r.m == null ? '–' : r.m + ' min'}</td></tr>`
     );
   return { tm, malts, hops, ys, ings, mash };
 }
@@ -59,7 +59,7 @@ function rvHtml(b) {
     body ? `<section class="rvs${cls ? ' ' + cls : ''}"><h3><i>${ic}</i>${t}</h3>${body}</section>` : '';
   const kg = tm / 1000;
   return `<div class="rvbox" role="dialog" aria-modal="true"><header class="rvh"><div class="rvg">${bxGlass(bxColor(c.ebc))}</div><div class="rvhd"><h2>${hh(b.name || 'Sans nom')}</h2><div class="rvm">${meta}</div></div><button class="rvx" title="Fermer (Échap)" aria-label="Fermer">✕</button></header>
- <div class="rvbd"><div class="rvks">${tile('Densité init.', nf(c.og, 3))}${tile('Densité fin.', nf(c.fg, 3))}${tile('Amertume', '' + nf(c.ibu, 0), 'IBU')}${tile('Couleur', nf(c.ebc, 0), 'EBC')}${tile('Alcool', nf(c.abv, 1), '% vol.')}${tile('Volume', nf(b.vol || 20, 0), 'L')}${eff ? tile('Rendement', nf(eff, 0), '%') : ''}${kg ? tile('Grains', nf(kg, 2), 'kg') : ''}</div>
+ <div class="rvbd"><div class="rvks">${tile('Densité init.', dF(c.og))}${tile('Densité fin.', dF(c.fg))}${tile('Amertume', '' + nf(c.ibu, 0), 'IBU')}${tile('Couleur', cN(c.ebc), UN('col'))}${tile('Alcool', nf(c.abv, 1), '% vol.')}${tile('Volume', vN(b.vol || 20, 0), vU())}${eff ? tile('Rendement', nf(eff, 0), '%') : ''}${kg ? tile('Grains', kN(kg, 2), kU()) : ''}</div>
  <div class="rvgr">${sec('🌾', 'Malts', malts.length ? rvT(['#', 'Malt', '%', 'Poids'], malts) : '')}${sec('🌿', 'Houblons', hops.length ? rvT(['#', 'Houblon', 'Poids', 'Utilisation', 'Temps', 'IBU'], hops) : '')}
  ${sec('🧫', 'Levures', ys.length ? rvT(['Levure', 'Quantité'], ys) : '')}${sec('🧂', 'Autres ingrédients', ings.length ? rvT(['Ingrédient', 'Quantité'], ings) : '')}${sec('🌡', 'Empâtage et ébullition', mash.length ? rvT(['Étape', 'Température', 'Durée'], mash) : '')}</div>
  ${sec('📝', 'Notes', R.notes ? `<div class="rvn">${hh(R.notes)}</div>` : '', 'rvwide')}</div>

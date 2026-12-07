@@ -2712,11 +2712,6 @@ input.cv,
 }
 
 /* Documentation : bouton icône du menu (à droite de Paramètres) et page intégrée */
-#nav button.navdoc {
-  font-size: 1.15em;
-  padding-left: 10px;
-  padding-right: 10px;
-}
 #nav button.navdoc svg {
   pointer-events: none;
   vertical-align: -0.2em; /* 6.14.1 : centre de l'icône au niveau des lettres de « Paramètres » */
@@ -5147,6 +5142,10 @@ td.xc button.cart[hidden] {
   padding: 5px 2px;
   border-top: 1px solid var(--b);
 }
+/* 6.15.8 : pas de trait au-dessus de la première ligne (le titre a déjà le sien) */
+#unitsp h3 + .urow {
+  border-top: 0;
+}
 #unitsp .uic {
   width: 20px;
   display: inline-flex;
@@ -6175,59 +6174,90 @@ table.mtab tr[tabindex]:focus {
 
 /* ====================================================================================================================
    6.14.20 — Design responsive (ordinateur, tablette, téléphone) : rien ne déborde de la page ; les grands tableaux
-   défilent horizontalement dans leur section ; menu replié derrière ☰ sous 768 px
+   défilent horizontalement dans leur section (menu ☰ : toutes largeurs depuis la 6.14.35)
    ==================================================================================================================== */
+/* 6.14.35 : menu « hamburger » à toutes les largeurs — les écrans sont dans un panneau déroulant sous le bouton ☰ */
 #navtog {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  order: -1;
+  width: 38px;
+  height: 32px;
+  padding: 0;
+  margin-right: -6px;
+  background: transparent;
+  border: 1px solid var(--b);
+  border-radius: 6px;
+  color: var(--t);
+  cursor: pointer;
+}
+#navtog svg {
+  width: 20px;
+  height: 20px;
+}
+header.navopen #navtog {
+  border-color: var(--y);
+  color: var(--y);
+}
+header nav#nav {
   display: none;
 }
+header.navopen nav#nav {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  position: absolute;
+  top: 100%;
+  left: 8px;
+  min-width: 230px;
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  padding: 4px 0;
+  background: var(--hd);
+  border: 1px solid var(--b);
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  z-index: 110;
+}
+header.navopen nav#nav button {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 0;
+  border-left: 3px solid transparent;
+}
+header.navopen nav#nav button.on {
+  border-left-color: var(--bl);
+}
+header.navopen nav#nav button.navdoc {
+  text-align: left;
+}
+/* 6.15.7 : Paramètres › Unités, symbole de la devise */
+#devin {
+  width: 70px;
+  text-align: center;
+}
+/* 6.15.6 : icône devant chaque ligne du menu */
+header.navopen nav#nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* clic sur l'icône ou le texte = clic sur le bouton (data-s lu sur la cible du clic) */
+#nav button > * {
+  pointer-events: none;
+}
+header.navopen nav#nav button svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: 0;
+}
 @media (max-width: 768px) {
-  #navtog {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    order: -1;
-    width: 38px;
-    height: 32px;
-    padding: 0;
-    margin-right: -6px;
-    background: transparent;
-    border: 1px solid var(--b);
-    border-radius: 6px;
-    color: var(--t);
-    cursor: pointer;
-  }
-  #navtog svg {
-    width: 20px;
-    height: 20px;
-  }
-  header.navopen #navtog {
-    border-color: var(--y);
-    color: var(--y);
-  }
-  header nav#nav {
-    display: none;
-  }
   header.navopen nav#nav {
-    display: flex;
-    flex-direction: column;
-    flex-wrap: nowrap;
-    order: 3;
-    width: 100%;
-    flex-basis: 100%;
-    overflow: visible;
-    padding: 4px 0 8px;
-  }
-  header.navopen nav#nav button {
-    text-align: left;
-    padding: 10px 12px;
-    border-bottom: 0;
-    border-left: 3px solid transparent;
-  }
-  header.navopen nav#nav button.on {
-    border-left-color: var(--bl);
-  }
-  header.navopen nav#nav button.navdoc {
-    text-align: left;
+    left: 0;
+    right: 0;
+    border-radius: 0;
   }
 }
 @media (max-width: 768px) {

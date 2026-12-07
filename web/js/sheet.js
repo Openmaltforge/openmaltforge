@@ -71,7 +71,7 @@ const SM = {
     const { c } = X,
       dg = (c.og - 1) * 1000,
       k = (l, v, u) => `<div class="kpi"><b>${v}</b><small>${l}${u ? ' · ' + u : ''}</small></div>`;
-    return `<div class="kpis">${k('Densité init.', nf(c.og, 3))}${k('Densité finale', nf(c.fg, 3))}${k('Alcool', nf(c.abv, 1), '% vol.')}${k('Amertume', nf(c.ibu, 0), 'IBU')}${k('Couleur', nf(c.ebc, 0), 'EBC')}${k('IBU / DI', dg > 0 ? nf(c.ibu / dg, 2) : '-')}</div>${styleStats(find('styles', X.R.style))}`;
+    return `<div class="kpis">${k('Densité init.', dF(c.og))}${k('Densité finale', dF(c.fg))}${k('Alcool', nf(c.abv, 1), '% vol.')}${k('Amertume', nf(c.ibu, 0), 'IBU')}${k('Couleur', cN(c.ebc), UN('col'))}${k('IBU / DI', dg > 0 ? nf(c.ibu / dg, 2) : '-')}</div>${styleStats(find('styles', X.R.style))}`;
   },
   water(X, pdf) {
     const { V, D, E } = X;
@@ -81,26 +81,26 @@ const SM = {
         'water',
         'Volumes d’eau & densités',
         shT(
-          ['Étape', 'Volume (L)', 'Densité'],
+          ['Étape', tLab('Volume (L)'), 'Densité'],
           SW_ROWS.map(([k, l, hasD]) => [
-            l + (k === 'emp' ? ' (' + E.ratio + ' L/kg)' : ''),
-            V[k] == null ? '-' : nf(V[k], 2),
-            hasD ? nf(D[k], 3) : '-'
+            l + (k === 'emp' ? ' (' + nf(uvV('ratio', E.ratio), vD(2)) + ' ' + tLab('L/kg') + ')' : ''),
+            V[k] == null ? '-' : vN(V[k], 2),
+            hasD ? dF(D[k]) : '-'
           ]),
           'eau'
         )
       );
     const rows = SW_ROWS.map(([k, l, hasD]) => [
-      l + (k === 'emp' ? ' (' + E.ratio + ' L/kg)' : ''),
-      V[k] == null ? '-' : nf(V[k], 2),
-      hasD ? nf(D[k], 3) : '-',
+      l + (k === 'emp' ? ' (' + nf(uvV('ratio', E.ratio), vD(2)) + ' ' + tLab('L/kg') + ')' : ''),
+      V[k] == null ? '-' : vN(V[k], 2),
+      hasD ? dF(D[k]) : '-',
       V[k] == null ? '' : shIn('v_' + k),
       hasD ? shIn('d_' + k) : ''
     ]);
     return shCard(
       'water',
       'Volumes d’eau & densités',
-      shT(['Étape', 'Volume (L)', 'Densité prévue', 'Volume réalisé', 'Densité réalisée'], rows, 'eau'),
+      shT(['Étape', tLab('Volume (L)'), 'Densité prévue', 'Volume réalisé', 'Densité réalisée'], rows, 'eau'),
       'à remplir pendant le brassage'
     );
   },
@@ -111,23 +111,23 @@ const SM = {
       dn = procDens(pr, b.o.pts),
       gs = (+R.sucre || 0) * pr.end,
       ot = parseFloat(R.ogT),
-      v = (x, d) => (x ? nf(x, d) : '-'),
+      v = (x, d) => (x ? vN(x, d) : '-'),
       row = (c, cl) => `<tr${cl ? ` class="${cl}"` : ''}>${c.map(x => `<td>${x}</td>`).join('')}</tr>`,
       out = [];
     ensureProc().forEach((ph, p) => {
       out.push(`<tr class="pph"><td colspan="5">${hh(ph.n || '-')}</td></tr>`);
       pr.rows.forEach((x, j) => {
         if (x.ph === p)
-          out.push(row([hh(procLabel(x.r, dn.att, gs) || '-'), v(x.l, 2), v(x.a, 2), nf(x.v, 2), dn[j] == null ? '-' : nf(dn[j], 3)]));
+          out.push(row([hh(procLabel(x.r, dn.att, gs) || '-'), v(x.l, 2), v(x.a, 2), vN(x.v, 2), dn[j] == null ? '-' : dF(dn[j])]));
       });
       const last = pr.rows.filter(x => x.ph === p).pop();
-      if (p === dn.dp && last) out.push(row(['DI (densité initiale visée)', '', '', nf(last.v, 2), ot > 1 ? nf(ot, 3) : '-'], 'ptot'));
+      if (p === dn.dp && last) out.push(row(['DI (densité initiale visée)', '', '', vN(last.v, 2), ot > 1 ? dF(ot) : '-'], 'ptot'));
     });
-    out.push(row(['DF (densité finale après refermentation en bouteilles)', '', '', nf(pr.end, 2), dn.df ? nf(dn.df, 3) : '-'], 'ptot'));
+    out.push(row(['DF (densité finale après refermentation en bouteilles)', '', '', vN(pr.end, 2), dn.df ? dF(dn.df) : '-'], 'ptot'));
     return shCard(
       'water proc',
       'Process',
-      `<table class="eau proc"><tr><th>Étape</th><th>Pertes (L)</th><th>Ajouts (L)</th><th>Volume (L)</th><th>Densité</th></tr>${out.join('')}</table>`
+      `<table class="eau proc"><tr><th>Étape</th><th>${tLab('Pertes (L)')}</th><th>${tLab('Ajouts (L)')}</th><th>${tLab('Volume (L)')}</th><th>Densité</th></tr>${out.join('')}</table>`
     );
   },
   malts(X) {
@@ -136,15 +136,15 @@ const SM = {
       '',
       'Malts',
       shT(
-        ['Malt', '%', 'kg'],
+        ['Malt', '%', kU()],
         R.malts.map(m => [
           hh(m.n),
           (tm ? nf((m.g / tm) * 100, 1) : '-') + (tm ? shPb((m.g / tm) * 100) : ''),
-          nf(m.g / 1000, 3)
+          kN(m.g / 1000, 3)
         ]),
         'num2'
       ),
-      nf(tm / 1000, 3) + ' kg'
+      kF(tm / 1000, 3)
     );
   },
   hops(X) {
@@ -154,17 +154,17 @@ const SM = {
       '',
       'Houblons',
       shT(
-        ['Houblon', 'g', 'Usage', 'Min', 'IBU'],
+        ['Houblon', gU(), 'Usage', 'Min', 'IBU'],
         R.hops.map((h, i) => [
           hh(h.n),
-          nf(h.g, 1),
+          gN(h.g, 1),
           h.use,
           h.t,
           nf(c.ibus[i], 1) + shPb(((+c.ibus[i] || 0) / mx) * 100)
         ]),
         'num3'
       ),
-      R.hops.reduce((a, h) => a + (+h.g || 0), 0) + ' g'
+      gF(R.hops.reduce((a, h) => a + (+h.g || 0), 0), 0)
     );
   },
   yeast(X) {
@@ -187,11 +187,11 @@ const SM = {
         ['', ''],
         [
           ['Sucre de resucrage', (+R.sucre || 0) + ' g/L'],
-          ['Température de la bière', nf(co2T, 1) + ' °C'],
-          ['CO₂ résiduel', nf(co2res(co2T), 2) + ' vol'],
-          ['CO₂ après refermentation', nf(co2res(co2T) + (+R.sucre || 0) / 4, 2) + ' vol'],
-          ['Volume embouteillé', nf(w.vbot, 1) + ' L'],
-          ['Quantité totale de sucre', nf((+R.sucre || 0) * w.vbot, 0) + ' g']
+          ['Température de la bière', tF(co2T, 1)],
+          ['CO₂ résiduel', coF(co2res(co2T))],
+          ['CO₂ après refermentation', coF(co2res(co2T) + (+R.sucre || 0) / 4)],
+          ['Volume embouteillé', vF(w.vbot, 1)],
+          ['Quantité totale de sucre', gF((+R.sucre || 0) * w.vbot, 0)]
         ],
         'kvs'
       )
@@ -204,10 +204,10 @@ const SM = {
       '',
       'Paliers d’empâtage',
       pdf
-        ? shT(['Palier', '°C', 'Temps'], R.mash.map(r => [r.k, r.t === '' ? '-' : r.t, r.m === '' ? '-' : r.m]), 'num2 mash')
+        ? shT(['Palier', tU(), 'Temps'], R.mash.map(r => [r.k, r.t === '' ? '-' : tN(r.t), r.m === '' ? '-' : r.m]), 'num2 mash')
         : shT(
-            ['Palier', '°C prévu', 'Min prévu', '°C réel', 'Min réel'],
-            R.mash.map((r, i) => [r.k, r.t === '' ? '-' : r.t, r.m === '' ? '-' : r.m, shIn('pt' + i), shIn('pm' + i)]),
+            ['Palier', tU() + ' prévu', 'Min prévu', tU() + ' réel', 'Min réel'],
+            R.mash.map((r, i) => [r.k, r.t === '' ? '-' : tN(r.t), r.m === '' ? '-' : r.m, shIn('pt' + i), shIn('pm' + i)]),
             'num2 mash'
           )
     );
@@ -219,7 +219,7 @@ const SM = {
     const { c, b } = X,
       i = (l, e, k) =>
         `<div class="bi"><small>${l}</small><div class="est"><em>estimé</em><b>${e}</b></div><div class="mes"><em>mesuré</em>${shIn('m_' + k)}</div></div>`;
-    return `<div class="band">${i('Volume', b.V + ' L', 'vol')}${i('Alcool', nf(c.abv, 1) + ' %', 'abv')}${i('Densités', nf(c.og, 3) + ' / ' + nf(c.fg, 3), 'den')}${i('Amertume', nf(c.ibu, 0) + ' IBU', 'ibu')}${i('Couleur', nf(c.ebc, 0) + ' EBC', 'ebc')}</div>`;
+    return `<div class="band">${i('Volume', vF(b.V, 0), 'vol')}${i('Alcool', nf(c.abv, 1) + ' %', 'abv')}${i('Densités', dF(c.og) + ' / ' + dF(c.fg), 'den')}${i('Amertume', nf(c.ibu, 0) + ' IBU', 'ibu')}${i('Couleur', cF(c.ebc), 'ebc')}</div>`;
   },
   addit(X) {
     return shCard(
@@ -266,8 +266,8 @@ const SM = {
       r = (l, e, k) => `<tr><td>${l}</td><td>${e}</td><td>${shIn(k)}</td></tr>`;
     return shCard(
       '',
-      'Densités à 20 °C',
-      `<table class="num2"><tr><th></th><th>Estimée</th><th>Mesurée</th></tr>${r('DI', nf(c.og, 3), 'm_di')}${r('DF', nf(c.fg, 3), 'm_df')}${r('Alcool (%)', nf(c.abv, 1), 'm_abv2')}</table>`,
+      'Densités à ' + tN(20) + ' ' + tU(),
+      `<table class="num2"><tr><th></th><th>Estimée</th><th>Mesurée</th></tr>${r('DI', dF(c.og), 'm_di')}${r('DF', dF(c.fg), 'm_df')}${r('Alcool (%)', nf(c.abv, 1), 'm_abv2')}</table>`,
       'alcool ≈ (DI−DF)/7,6 + 0,5 (en points)'
     );
   },
@@ -276,8 +276,8 @@ const SM = {
     return shCard(
       '',
       'Sucrage, embouteillage & maturation',
-      `<div class="bt"><div><div class="frm2"><label>Volume à embouteiller (L) ${shTx('b_v')}</label><label>Sucre ajouté (g) ${shTx('b_s')}</label><label>Durée de maturation ${shTx('b_d')}</label></div><table class="num3 bc"><tr><th>33 cl</th><th>50 cl</th><th>75 cl</th></tr><tr><td>${shIn('b33')}</td><td>${shIn('b50')}</td><td>${shIn('b75')}</td></tr></table></div><div>${shLn('b_l', 5)}</div></div>`,
-      'prévu : ' + nf(w.vbot, 1) + ' L'
+      `<div class="bt"><div><div class="frm2"><label>${tLab('Volume à embouteiller (L)')} ${shTx('b_v')}</label><label>${tLab('Sucre ajouté (g)')} ${shTx('b_s')}</label><label>Durée de maturation ${shTx('b_d')}</label></div><table class="num3 bc"><tr><th>33 cl</th><th>50 cl</th><th>75 cl</th></tr><tr><td>${shIn('b33')}</td><td>${shIn('b50')}</td><td>${shIn('b75')}</td></tr></table></div><div>${shLn('b_l', 5)}</div></div>`,
+      'prévu : ' + vF(w.vbot, 1)
     );
   },
   notes(X) {
@@ -289,7 +289,7 @@ const stp = (n, h) => `<div class="stp"><i>${n}</i><div>${h}</div></div>`;
 function rkSide(X) {
   const { R, E, b, c } = X,
     k = (l, v, u) => `<div class="rk1"><b>${v}</b><small>${l}${u ? ' · ' + u : ''}</small></div>`;
-  return `<aside class="rkside">${E.logo ? `<img src="${E.logo}" class="shlogo" alt="">` : ''}<small>Feuille de brassage${E.name ? ' · ' + hh(E.name) : ''}</small><h2>${hh(R.name || 'Sans nom')}</h2><div class="shsub">${hh(R.style || '—')}<br>${b.V} L · ${fd(R.date)}${R.embou ? '<br>embouteillé le ' + fd(R.embou) : ''}</div><div class="rks">${k('Densité init.', nf(c.og, 3))}${k('Densité finale', nf(c.fg, 3))}${k('Alcool', nf(c.abv, 1), '% vol.')}${k('Amertume', nf(c.ibu, 0), 'IBU')}${k('Couleur', nf(c.ebc, 0), 'EBC')}</div></aside>`;
+  return `<aside class="rkside">${E.logo ? `<img src="${E.logo}" class="shlogo" alt="">` : ''}<small>Feuille de brassage${E.name ? ' · ' + hh(E.name) : ''}</small><h2>${hh(R.name || 'Sans nom')}</h2><div class="shsub">${hh(R.style || '—')}<br>${b.V} L · ${fd(R.date)}${R.embou ? '<br>embouteillé le ' + fd(R.embou) : ''}</div><div class="rks">${k('Densité init.', dF(c.og))}${k('Densité finale', dF(c.fg))}${k('Alcool', nf(c.abv, 1), '% vol.')}${k('Amertume', nf(c.ibu, 0), 'IBU')}${k('Couleur', cN(c.ebc), UN('col'))}</div></aside>`;
 }
 const SCOLS = (a, b) => `<div class="cols"><div>${a.join('')}</div><div>${b.join('')}</div></div>`;
 const shFootHtml = (n, N) =>
