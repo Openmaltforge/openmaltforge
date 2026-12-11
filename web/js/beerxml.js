@@ -228,7 +228,7 @@ function bxRecipe(r, file, added) {
     ...D,
     id,
     name,
-    style: bxStyle(st ? bxTx(st, 'NAME') : ''),
+    style: bxStyleImp(st ? bxTx(st, 'NAME') : ''),
     brasseur: bxTx(r, 'BREWER') || bxTx(r, 'ASST_BREWER') || '-',
     date: '',
     ogT: est.og || D.ogT,
@@ -375,61 +375,13 @@ async function bxAskBrewers(items) {
   }
   return items;
 }
-/* style absent de la base : boîte de correspondance (choix dans la liste des styles ; vide = style conservé en texte) */
-async function bxAskStyles(items) {
-  const unk = [],
-    seen = new Map(),
-    docs = [];
-  for (const it of items) {
-    try {
-      const doc = new DOMParser().parseFromString(it.text, 'text/xml');
-      if (doc.querySelector('parsererror')) continue;
-      docs.push([it, doc]);
-      for (const r of [...doc.getElementsByTagName('RECIPE')]) {
-        const st = [...r.children].find(e => e.tagName === 'STYLE'),
-          ne = st && [...st.children].find(e => e.tagName === 'NAME'),
-          n = ((ne && ne.textContent) || '').trim();
-        if (!n || find('styles', bxStyle(n))) continue;
-        const rn = ([...r.children].find(e => e.tagName === 'NAME') || {}).textContent || it.name;
-        let u = seen.get(bxNorm(n));
-        if (!u) {
-          u = { t: 'styles', n, rec: [], sug: (bxFind('styles', n) || {}).name || '' };
-          seen.set(bxNorm(n), u);
-          unk.push(u);
-        }
-        if (!u.rec.includes(rn)) u.rec.push(rn);
-      }
-    } catch (e) {}
-  }
-  if (!unk.length) return items;
-  const map =
-    (await pdMapDlg(unk, {
-      title: 'Style de la recette',
-      ok: 'Valider',
-      cancel: 'Garder en texte',
-      msg:
-        unk.length +
-        ' style' +
-        (unk.length > 1 ? 's' : '') +
-        ' de l’import n’existe' +
-        (unk.length > 1 ? 'nt' : '') +
-        ' pas dans la base.\nChoisissez le style correspondant dans la liste de la base (saisissez quelques lettres pour filtrer). Laissez le champ vide pour conserver le style en texte.'
-    })) || {};
-  for (const [it, doc] of docs) {
-    let ch = 0;
-    for (const r of [...doc.getElementsByTagName('RECIPE')]) {
-      const st = [...r.children].find(e => e.tagName === 'STYLE'),
-        ne = st && [...st.children].find(e => e.tagName === 'NAME'),
-        n = ((ne && ne.textContent) || '').trim(),
-        v = map['styles|' + n];
-      if (v) {
-        ne.textContent = v;
-        ch = 1;
-      }
-    }
-    if (ch) it.text = new XMLSerializer().serializeToString(doc);
-  }
-  return items;
+/* import (6.15.28) : style absent du référentiel BJCP (après recherche d'un nom proche) → 34C Experimental Beer */
+function bxStyleImp(n) {
+  if (!n) return '';
+  const v = bxStyle(n);
+  if (find('styles', v)) return v;
+  const x = (S.styles || []).find(s => /^34C\b/.test(s.name));
+  return x ? x.name : '34C Experimental Beer';
 }
 async function bxImport(files) {
   const items = [],
@@ -442,7 +394,6 @@ async function bxImport(files) {
     }
   }
   await bxAskBrewers(items);
-  await bxAskStyles(items);
   const r = bxImportTexts(items);
   r.errs.push(...errs0);
   r.relinked = await bxRelinkAsk(r.idx, 'Import terminé');

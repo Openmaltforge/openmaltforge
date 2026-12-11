@@ -5888,7 +5888,7 @@ table.lib td.act { white-space: nowrap; }
 .foldpop {
   position: absolute;
   z-index: 60;
-  max-width: min(760px, calc(100vw - 16px));
+  max-width: min(1000px, calc(100vw - 16px));
   max-height: 70vh;
   overflow: auto;
   background: var(--p);
@@ -5934,7 +5934,7 @@ table.lib td.act { white-space: nowrap; }
   white-space: nowrap;
 }
 .foldpop .curve {
-  width: 600px;
+  width: 780px; /* 6.15.13 : courbe des paliers agrandie de 30 % (600 → 780 px) */
   max-width: 100%;
   padding: 0;
 }
@@ -6332,4 +6332,57 @@ header.navopen nav#nav button svg {
   .rvgr {
     grid-template-columns: 1fr;
   }
+}
+/* 6.15.14 : Sauvegarder, voyant de la base et Ko-fi poussés à droite de l'en-tête, contre l'interrupteur du thème */
+header #dbsave {
+  margin-left: auto !important; /* l'emporte sur .dbpick { margin-left: 8px !important } */
+}
+header #thsw {
+  margin-left: 0;
+}
+/* 6.15.15 : champ Min d'un houblon First Wort désactivé (= durée d'ébullition) : grisé */
+#main input.rin:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* 6.15.18 : Conception, houblon en Ébullition plus long que l'ébullition prévue : triangle orange à côté du champ Min */
+#main td:has(> .hwarn) {
+  white-space: nowrap;
+}
+#main .hwarn {
+  margin-left: 6px;
+  color: #ff9f1a;
+  cursor: help;
+}
+
+/* 6.15.23 / 6.15.24 : part d'acide lactique (champ, curseur, phosphorique en lecture seule) à espaces égaux */
+.wm .lacw {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.wm input.lacr {
+  flex: 1;
+  min-width: 120px;
+  margin: 0;
+  accent-color: var(--y);
+}
+/* 6.15.24 : titres des sous-sections « Sels ajoutés » et « pH d’empâtage » */
+.wm tr.salth td {
+  color: var(--y);
+  font-weight: normal;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding-top: 10px;
+  border-top: 1px solid var(--b);
+}
+
+/* 6.15.26 : gomme des lignes de sels en blanc (couleur du texte en thème clair) */
+.wm button.sclr {
+  color: #fff;
+  min-width: 29px; /* 6.15.29 : même largeur que la croix ✕, gommes alignées sur la colonne des croix */
+}
+:root.light .wm button.sclr {
+  color: var(--t);
 }

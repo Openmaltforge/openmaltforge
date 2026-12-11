@@ -366,7 +366,7 @@ const defaults = () => ({
   recipe: {
     brasseur: 'Moi',
     water: [{ n: 'Épernay', p: 100 }],
-    minadd: {},
+    sels: {},
     sucre: 7,
     tcarbo: 20,
     name: 'Nouvelle recette',
@@ -402,6 +402,11 @@ function migrate() {
   S.kv = S.kv || {};
   S.kv.equip = { ...D.equip, ...S.kv.equip };
   S.kv.equip.coef = { ...D.equip.coef, ...(S.kv.equip.coef || {}) };
+  /* 6.15.16 : coefficients First Wort / Dry hop de nouveau réglables : remis une fois aux valeurs par défaut (1,10 / 0) */
+  if (!S.kv.equip.coefv2) {
+    Object.assign(S.kv.equip.coef, { 'First Wort': 1.1, 'Dry hop': 0 });
+    S.kv.equip.coefv2 = 1;
+  }
   /* 6.15.0 : unités connues seulement (anciennes lignes « saisie de la densité », « couleur du grain », « houblon » retirées) */
   S.kv.equip.units = Object.fromEntries(UROWS.map(([k]) => [k, UN(k)]));
   S.kv.recipe = { ...D.recipe, ...S.kv.recipe };
@@ -548,6 +553,28 @@ function migrate() {
       if (!S.ings.some(x => x.name === o.name)) S.ings.push(o);
     });
     S.kv.equip.minI1 = 1;
+    MIG = true;
+  }
+  /* 6.15.21 : ajouts en sels (g) au lieu d'ions purs (mg/L) : anciens « Minéral X (g) » et anciens ajouts retirés */
+  if (!S.kv.equip.sels1) {
+    S.ings = (S.ings || []).filter(x => !WMINS.some(l => l.split('|')[0] === x.name));
+    if (!(S.kv.equip.vide || []).includes('ings'))
+      SALTL.forEach(l => {
+        const o = parse(l, COLS.ings)[0];
+        if (!S.ings.some(x => x.name === o.name)) S.ings.push(o);
+      });
+    if (S.kv.recipe) delete S.kv.recipe.minadd;
+    S.kv.equip.sels1 = 1;
+    MIG = true;
+  }
+  /* 6.15.22 : acides lactique et phosphorique dans les ingrédients (SALTL les contient ; ajoutés s'ils manquent) */
+  if (!S.kv.equip.acid1) {
+    if (!(S.kv.equip.vide || []).includes('ings'))
+      SALTL.forEach(l => {
+        const o = parse(l, COLS.ings)[0];
+        if (!S.ings.some(x => x.name === o.name)) S.ings.push(o);
+      });
+    S.kv.equip.acid1 = 1;
     MIG = true;
   }
   S.biblio = S.biblio || [];
@@ -855,6 +882,7 @@ const reglagesPanel = () => {
   return `<div class="panel" id="regp"><h3>Réglages</h3>
 <div class="rgrow"><label class="sw" title="Activer / désactiver la sauvegarde automatique"><input type="checkbox" id="autoon"${on ? ' checked' : ''}><span class="sl"></span></label><span class="ul">Sauvegarde automatique</span><span class="rgin"><input type="number" min="0" step="1" id="automin" value="${Math.max(0, Math.floor(+E.autoMin) || 0)}"${on ? '' : ' readonly'}> min</span></div>
 <div class="rgrow"><label class="sw" title="Activer / désactiver le remplissage automatique des nouvelles recettes"><input type="checkbox" id="autofill"${E.autoFill ? ' checked' : ''}><span class="sl"></span></label><span class="ul">Remplissage automatique des nouvelles recettes</span></div>
+<div class="rgrow"><label class="sw" title="Afficher / masquer la modification de l’eau (sels et acides)"><input type="checkbox" id="wateradj"${E.waterAdj !== false ? ' checked' : ''}><span class="sl"></span></label><span class="ul">Modification de l’eau (sels et acides)</span></div>
 <div class="rgrow"><span class="ul">Liste de courses au chargement d’une recette</span><select id="courauto">${[
     ['', 'Demander'],
     ['oui', 'Toujours vider et recalculer'],
@@ -882,6 +910,18 @@ if (BX_LAND && BX_LAND.addEventListener)
     if (CURSCR === 'biblio' && S.kv && S.kv.equip.bview === 'cards') biblio();
   });
 /* 6.14.3 : ＋ Nouvelle recette remplie au hasard (malts, houblons, levure) seulement si activé ; désactivé par défaut */
+document.addEventListener('change', e => {
+  if (!e.target || e.target.id !== 'wateradj' || !S.kv) return;
+  S.kv.equip.waterAdj = e.target.checked;
+  /* 6.15.27 : passage à 0 = sels et acide de la recette en cours vidés (pH cible et part du lactique reviennent aux
+     valeurs par défaut) ; remis à 1, la saisie reprend à vide */
+  if (!e.target.checked) {
+    S.kv.recipe.sels = {};
+    delete S.kv.recipe.acid;
+  }
+  updCart();
+  save();
+});
 document.addEventListener('change', e => {
   if (!e.target || e.target.id !== 'autofill' || !S.kv) return;
   S.kv.equip.autoFill = e.target.checked;
@@ -1127,6 +1167,25 @@ async function load() {
   addEventListener('pagehide', () => navigator.sendBeacon && navigator.sendBeacon('api/bye'));
 }
 /* Calculs : Tinseth x coefficient d'usage */
+/* 6.15.15 : IBU d'un houblon (Tinseth) — bigness × ftemps × mg/L, sur le volume de fin d'ébullition. First Wort :
+   durée d'ébullition de la recette (champ Min ignoré) × coefficient ; Ébullition, Whirlpool, Hopstand : minutes saisies
+   × coefficient. 6.15.16 : tous les coefficients sont réglables (Paramètres) ; défauts First Wort = FWH_FACTOR (1,10),
+   Dry hop = DRY_FACTOR (0). */
+const FWH_FACTOR = 1.1,
+  DRY_FACTOR = 0,
+  HOP_DEF = { 'First Wort': FWH_FACTOR, 'Dry hop': DRY_FACTOR },
+  boilMin = () => wIn('duree') * 60,
+  hopMin = h => (h.use === 'First Wort' ? boilMin() : +h.t || 0),
+  hopK = use => {
+    const v = S.kv.equip.coef[use];
+    return v === '' || v == null || isNaN(+v) ? (HOP_DEF[use] ?? 1) : +v;
+  },
+  tinseth = (g, alpha, og, t, V) =>
+    1.65 * Math.pow(0.000125, og - 1) * ((1 - Math.exp(-0.04 * t)) / 4.15) * (((alpha / 100) * g * 1000) / V),
+  boilEndVol = () => {
+    const v = wcalc().vpost;
+    return v > 0 ? v : +S.kv.equip.vol || 30;
+  };
 function compute() {
   const R = S.kv.recipe,
     E = S.kv.equip,
@@ -1142,13 +1201,12 @@ function compute() {
     }
   });
   const og = 1 + pts / 1000,
-    bg = 1.65 * Math.pow(0.000125, og - 1);
+    VE = R.hops.length ? boilEndVol() : V;
   let ibu = 0;
   const ibus = R.hops.map(h => {
     const d = find('hops', h.n);
     if (!d) return 0;
-    const k = E.coef[h.use] ?? 1;
-    const x = ((((((h.g * (d.alpha_min + d.alpha_max)) / 2) * 10) / V) * bg * (1 - Math.exp(-0.04 * h.t))) / 4.15) * k;
+    const x = tinseth(+h.g || 0, (d.alpha_min + d.alpha_max) / 2, og, hopMin(h), VE) * hopK(h.use);
     ibu += x;
     return x;
   });
@@ -1233,7 +1291,7 @@ async function adjust() {
   if (c.ibu <= 0) {
     /* 6.14.16 : houblons à 0 g (nom reconnu, temps > 0, usage compté dans les IBU) : poids de départ de 1 g, puis
        ajustement à l'IBU cible comme les autres (avant, 0 × facteur restait 0 et le calcul échouait) */
-    const z = R.hops.filter(h => !(+h.g > 0) && find('hops', h.n) && +h.t > 0 && (S.kv.equip.coef[h.use] ?? 1) > 0);
+    const z = R.hops.filter(h => !(+h.g > 0) && find('hops', h.n) && hopMin(h) > 0 && hopK(h.use) > 0);
     z.forEach(h => (h.g = 1));
     c = compute();
     if (c.ibu <= 0) z.forEach(h => (h.g = 0));
@@ -1244,7 +1302,7 @@ async function adjust() {
     );
   const g = ib / c.ibu;
   R.hops.forEach(h => {
-    if ((S.kv.equip.coef[h.use] ?? 1) > 0) h.g = Math.round(h.g * g * 10) / 10;
+    if (hopK(h.use) > 0) h.g = Math.round(h.g * g * 10) / 10;
   });
   document.querySelectorAll('.rin[data-f="g"]').forEach(el => {
     el.value = rgFld(el.dataset.k, R[el.dataset.k][el.dataset.i].g);
@@ -2304,7 +2362,7 @@ function fillWater() {
 function conception0() {
   const R = S.kv.recipe;
   R.water = R.water || [];
-  R.minadd = R.minadd || {};
+  R.sels = R.sels || {};
   R.malts.forEach(m => {
     const d = find('malts', m.n);
     if (d) m.n = labM(d);
@@ -2375,14 +2433,7 @@ function updOrg() {
   a.textContent = di > 1 && df > 0 && di >= df ? nf((di - df) * 131.25, 1) + ' %' : '–';
 }
 /* Eau & minéraux */
-const MCO = {
-  ca: 'Minéral Ca (g)',
-  mg: 'Minéral Mg (g)',
-  na: 'Minéral Na (g)',
-  cl: 'Minéral Cl (g)',
-  so4: 'Minéral SO4 (g)',
-  hco3: 'Minéral HCO3 (g)'
-};
+const MCO = Object.fromEntries([...SALTS, ...ACIDS].map(([k, n]) => [k, n])) /* clé du sel / de l'acide → nom dans la base Ingrédients */;
 let WMODE = 'p';
 const wTot = () => {
   try {
@@ -2413,29 +2464,99 @@ function minSub() {
   });
   return o;
 }
-function minTot() {
+/* apport des sels (mg/L) = Σ g de sel × mg d'ion par g ÷ volume d'eau (empâtage + rinçage, celui du mélange) */
+/* 6.15.23 : Réglages › « Modification de l'eau (sels et acides) » : désactivée = ni sels ni acides (valeurs gardées) */
+const wAdj = () => !S.kv || S.kv.equip.waterAdj !== false,
+  PH_DEF = 5.4;
+function minAdd(only) {
+  const G = S.kv.recipe.sels || {},
+    V = wTot(),
+    o = {};
+  IONS.forEach(k => (o[k] = 0));
+  if (V > 0 && wAdj())
+    SALTS.forEach(([s, , f]) => {
+      if (only && s !== only) return;
+      const g = +G[s] || 0;
+      for (const k in f) o[k] += (g * f[k]) / V;
+    });
+  return o;
+}
+/* 6.15.22 : pH d'empâtage estimé (modèle EZ Water 3.0) : pH « eau distillée » du grain (moyenne pondérée : malt de
+   base 5,7 ; caramel 5,22 − 0,00504 × °L ; torréfié 4,71 ; acide 3,44) + (0,1085 × épaisseur (qt/lb) + 0,013) × AR ÷ 50,
+   AR = alcalinité résiduelle (ppm CaCO3) = HCO3 × 50/61 − (Ca/1,4 + Mg/1,7) − acide (mEq/L) × 50. */
+const MALT_ROAST = /black|noir|chocolat|chocolate|roast|torréf|café|coffee|carafa|mroost/i,
+  MALT_CRYS = /cara|crystal|caramel|special b|special x/i,
+  MALT_ACID = /acid|sauer/i;
+function maltDiPh(n, ebc) {
+  if (MALT_ACID.test(n)) return 3.44;
+  if (MALT_ROAST.test(n) || ebc >= 500) return 4.71;
+  if (MALT_CRYS.test(n)) return 5.22 - 0.00504 * ((ebc / 1.97 + 0.76) / 1.3546);
+  return 5.7;
+}
+/* mEq par ml d'acide au pH donné (fraction dissociée de chaque proton) */
+function acidMeq(k, ph) {
+  const [, , d, w, mm, pk] = ACIDS.find(a => a[0] === k);
+  return ((d * w * 1000) / mm) * pk.reduce((s, p) => s + 1 / (1 + 10 ** (p - ph)), 0);
+}
+function mashPh() {
   const R = S.kv.recipe,
-    o = minSub();
-  IONS.forEach(k => (o[k] += +(R.minadd || {})[k] || 0));
+    A = R.acid || {},
+    kg = wIn('kg'),
+    o = { di: null };
+  let v0 = 0;
+  try {
+    v0 = wcalc().v0;
+  } catch (e) {}
+  if (!(kg > 0) || !(v0 > 0)) return o;
+  let s = 0;
+  R.malts.forEach(m => {
+    const g = +m.g || 0,
+      d = find('malts', m.n);
+    if (g > 0) s += g * maltDiPh(m.n || '', +(d && d.ebc) || 0);
+  });
+  o.di = s / (kg * 1000);
+  const T = minTot(),
+    k = 0.1085 * ((v0 / kg) * 0.479306) + 0.013,
+    ra = (T.hco3 * 50) / 61 - (T.ca / 1.4 + T.mg / 1.7);
+  o.ph0 = o.di + (k * ra) / 50;
+  o.lac = o.pho = 0;
+  o.ph = o.ph0;
+  const tg = A.ph === undefined ? PH_DEF : parseFloat(A.ph);
+  if (wAdj() && !isNaN(tg) && tg < o.ph0) {
+    const meqL = (o.ph0 - tg) / k /* mEq/L d'acide dans l'eau d'empâtage */,
+      meq = meqL * wTot() /* même concentration dans toute l'eau (empâtage + rinçage) */,
+      pl = Math.max(0, Math.min(100, A.lac === undefined || A.lac === '' ? 100 : +A.lac)) / 100;
+    o.lac = (meq * pl) / acidMeq('lac', tg);
+    o.pho = (meq * (1 - pl)) / acidMeq('pho', tg);
+    o.ph = tg;
+  }
+  return o;
+}
+function minTot() {
+  const o = minSub(),
+    a = minAdd();
+  IONS.forEach(k => (o[k] += a[k]));
   return o;
 }
 function minCost() {
-  const R = S.kv.recipe,
-    V =
-      (() => {
-        try {
-          return wcalc().tot;
-        } catch (e) {
-          return 0;
-        }
-      })() || 0,
+  const G = S.kv.recipe.sels || {},
     r = [];
   let tot = 0;
-  IONS.forEach(k => {
-    const a = +(R.minadd || {})[k] || 0;
-    if (a > 0) {
-      const g = (a * V) / 1000,
-        pr = +(find('ings', MCO[k]) || {}).prix_g || 0;
+  if (!wAdj()) return { r, tot };
+  SALTS.forEach(([k, n]) => {
+    const g = +G[k] || 0;
+    if (g > 0) {
+      const pr = +(find('ings', n) || {}).prix_g || 0;
+      r.push({ k, g, c: g * pr });
+      tot += g * pr;
+    }
+  });
+  /* acides (ml → g par la densité) */
+  const P = mashPh();
+  ACIDS.forEach(([k, n, d]) => {
+    const g = (+P[k] || 0) * d;
+    if (g > 0) {
+      const pr = +(find('ings', n) || {}).prix_g || 0;
       r.push({ k, g, c: g * pr });
       tot += g * pr;
     }
@@ -2456,11 +2577,28 @@ function mineralPanel() {
   W.forEach((x, i) => {
     h += `<tr><td><input class="nm rin" list="dl-eaux" data-wi="${i}" data-wf="n" value="${esc(x.n)}" placeholder="3 lettres min…"></td><td><input class="rin" type="number" min="0" step="0.1" data-wi="${i}" data-wf="l" value=""${WMODE === 'p' ? ' readonly' : ''}></td><td><input class="rin" type="number" min="0" step="0.1" data-wi="${i}" data-wf="p" value="${esc(x.p ?? 0)}"${WMODE === 'g' ? ' readonly' : ''}></td>${IONS.map(k => `<td class="pc" id="wv-${i}-${k}"></td>`).join('')}<td class="xc"><button class="cart" tabindex="-1" aria-hidden="true" hidden>🛒</button><button class="x" data-wdel="${i}" title="Supprimer">✕</button></td></tr>`;
   });
-  h += `<tr class="sum"><td>Sous-total (mg/L)</td><td id="wsl"></td><td id="wsp"></td>${IONS.map(k => `<td id="ws-${k}"></td>`).join('')}<td></td></tr>`;
-  h += `<tr class="addr"><td colspan="3">Ajout de minéraux (mg/L)</td>${IONS.map(k => `<td><input class="rin" type="number" min="0" step="1" data-ma="${k}" value="${esc((R.minadd || {})[k] || '')}" placeholder="0"></td>`).join('')}<td></td></tr>`;
-  h += `<tr class="sum"><td colspan="3">Total (mg/L) = sous-total + ajout</td>${IONS.map(k => `<td class="pc" id="wt-${k}"></td>`).join('')}<td></td></tr>`;
+  if (wAdj()) h += `<tr class="sum"><td>Sous-total (mg/L)</td><td id="wsl"></td><td id="wsp"></td>${IONS.map(k => `<td id="ws-${k}"></td>`).join('')}<td></td></tr>`;
+  if (wAdj()) {
+    h += `<tr class="addr salth"><td colspan="3">Sels ajoutés (${gU()})</td>${IONS.map(() => '<td></td>').join('')}<td></td></tr>`;
+    SALTS.forEach(([k, n]) => {
+      const g = +(R.sels || {})[k] || 0;
+      h += `<tr class="addr"><td>${n}</td><td><input class="rin" type="number" min="0" step="0.1" data-sa="${k}" value="${g ? gFld(g) : ''}" placeholder="0"></td><td></td>${IONS.map(i => `<td class="pc" id="sa-${k}-${i}"></td>`).join('')}<td class="xc"><button class="x sclr" data-sclr="${k}" title="Vider le champ">${ic('eraser')}</button></td></tr>`;
+    });
+    h += `<tr class="sum"><td colspan="3">Ajout de sels (mg/L)</td>${IONS.map(k => `<td class="pc" id="wa-${k}"></td>`).join('')}<td></td></tr>`;
+  }
+  if (wAdj()) h += `<tr class="sum"><td colspan="3">Total (mg/L) = sous-total + ajout</td>${IONS.map(k => `<td class="pc" id="wt-${k}"></td>`).join('')}<td></td></tr>`;
   h += `<tr class="exp"><td colspan="3"><small>attendu</small></td>${IONS.map(k => `<td class="pc" id="we-${k}"></td>`).join('')}<td></td></tr>`;
   h += `<tr class="rat"><td colspan="3">Ratio SO₄/Cl</td><td class="pc" id="wrat" colspan="2"></td><td colspan="5"></td></tr><tr class="exp"><td colspan="3"><small>attendu</small></td><td class="pc" id="wrat-e" colspan="2"></td><td colspan="5"></td></tr>`;
+  if (wAdj()) {
+    const A = R.acid || {};
+    h += `<tr class="addr salth"><td colspan="3">pH d’empâtage</td>${IONS.map(() => '<td></td>').join('')}<td></td></tr>`;
+    h += `<tr class="addr"><td colspan="3">pH estimé sans acide</td><td class="pc" id="wph0" colspan="2"></td><td colspan="5"></td></tr>`;
+    h += `<tr class="addr"><td colspan="3">pH cible</td><td colspan="2"><input class="rin" type="number" min="4" max="7" step="0.01" data-ap="ph" value="${esc(A.ph ?? PH_DEF)}" placeholder="${PH_DEF}"></td><td colspan="5"></td></tr>`;
+    h += `<tr class="addr"><td colspan="3">Part de l’acide lactique (%)</td><td colspan="6"><span class="lacw"><input class="rin" type="number" min="0" max="100" step="1" data-ap="lac" value="${esc(A.lac ?? 100)}"><input class="lacr" type="range" min="0" max="100" step="1" data-ap="lac" value="${esc(A.lac ?? 100)}" title="Part de l’acide lactique (%)"><span>Phosphorique (%)</span><input class="rin" id="wpho-p" type="number" readonly tabindex="-1"></span></td><td></td></tr>`;
+    h += `<tr class="addr"><td colspan="3">Acide lactique 80 % (ml)</td><td class="pc" id="wac-lac" colspan="2"></td><td colspan="5"></td></tr>`;
+    h += `<tr class="addr"><td colspan="3">Acide phosphorique 75 % (ml)</td><td class="pc" id="wac-pho" colspan="2"></td><td colspan="5"></td></tr>`;
+    h += `<tr class="sum"><td colspan="3">pH d’empâtage estimé</td><td class="pc" id="wph" colspan="2"></td><td colspan="5"></td></tr>`;
+  }
   return h + `</table></div><div class="wchk" id="wlchk"></div><datalist id="dl-eaux"></datalist></div>`;
 }
 function fillMin() {
@@ -2521,6 +2659,18 @@ function fillMin() {
     ck.textContent =
       !W.length || ok ? '' : `⚠ Total des litres (${vF(sl, 2)}) ≠ quantité totale d’eau nécessaire (${vF(Tn, 2)}).`;
   }
+  const AD = minAdd();
+  SALTS.forEach(([s]) => {
+    const a = minAdd(s);
+    IONS.forEach(k => {
+      const c = $(`#sa-${s}-${k}`);
+      if (c) c.textContent = a[k] > 0 ? nf(a[k], 1) : '';
+    });
+  });
+  IONS.forEach(k => {
+    const c = $('#wa-' + k);
+    if (c) c.textContent = nf(AD[k], 2);
+  });
   IONS.forEach(k => {
     const t = $('#wt-' + k),
       e = $('#we-' + k),
@@ -2533,6 +2683,20 @@ function fillMin() {
       e.className = 'pc' + (has ? (T[k] >= mn - 0.005 && T[k] <= mx + 0.005 ? ' okc' : ' bad') : '');
     }
   });
+  {
+    const P = mashPh(),
+      f = (id, t) => {
+        const c = $(id);
+        if (c) c.textContent = t;
+      };
+    f('#wph0', P.di == null ? '–' : nf(P.ph0, 2));
+    f('#wph', P.di == null ? '–' : nf(P.ph, 2));
+    f('#wac-lac', nf(P.lac || 0, 1));
+    f('#wac-pho', nf(P.pho || 0, 1));
+    const pp = $('#wpho-p'),
+      lc = (S.kv.recipe.acid || {}).lac;
+    if (pp) pp.value = 100 - Math.max(0, Math.min(100, lc === undefined || lc === '' ? 100 : +lc));
+  }
   const wr = $('#wrat'),
     we = $('#wrat-e');
   if (wr) wr.textContent = T.cl > 0 ? nf(T.so4 / T.cl, 2) : '–';
@@ -2568,11 +2732,41 @@ const pclr = k => {
   if (S.kv.recipe.pm) delete S.kv.recipe.pm[k];
   if (PMODE[k]) PMODE[k] = 'g';
 };
+/* 6.15.15 : usage First Wort → champ Min grisé, égal à la durée d'ébullition de la recette (suivi en direct) ; la
+   valeur saisie reste dans la recette et revient si l'usage change */
+function hopMinSync() {
+  document.querySelectorAll('.rin[data-k="hops"][data-f="t"]').forEach(el => {
+    const h = S.kv.recipe.hops[el.dataset.i];
+    if (h && h.use === 'First Wort') {
+      el.disabled = true;
+      el.value = '' /* 6.15.17 : valeur masquée (le calcul prend la durée d'ébullition, bm) */;
+      el.title = 'First Wort : durée d’ébullition de la recette';
+    } else if (el.disabled) {
+      el.disabled = false;
+      el.value = h ? (h.t ?? '') : '';
+      el.removeAttribute('title');
+    }
+    /* 6.15.18 : houblon en Ébullition dont la durée dépasse la durée d'ébullition prévue → triangle orange à côté du
+       champ Min, avec infobulle */
+    const td = el.parentNode,
+      over = h && h.use === 'Ébullition' && +h.t > boilMin() && boilMin() > 0;
+    let w = td.querySelector('.hwarn');
+    if (over && !w) {
+      w = document.createElement('span');
+      w.className = 'hwarn';
+      w.textContent = '⚠';
+      w.title = HWARN_TIP;
+      td.appendChild(w);
+    } else if (!over && w) w.remove();
+  });
+}
+const HWARN_TIP = 'Le temps d’ébullition prévu est inférieur au temps d’infusion de ce houblon';
 function refresh() {
   if (!$('#sum-malts')) return;
   const R = S.kv.recipe,
     c = compute();
   fillMin();
+  hopMinSync();
   ['malts', 'hops', 'yeasts', 'ings', 'conso'].forEach(k => {
     const t = (R[k] || []).reduce((s, x) => s + (+x.g || 0), 0);
     const se = $('#sum-' + k);
@@ -2628,7 +2822,7 @@ function refresh() {
         ([l, v, a, b, d, k]) =>
           `<div class="bi"><div class="bl"><span>${l}</span><b>${d === 3 ? dF(v) : v.toFixed(d)}</b></div>${bar(v, a, b, k)}<small>attendu : ${a == null || isNaN(a) ? '-' : d === 3 ? +dV(a).toFixed(dDec()) + '–' + +dV(b).toFixed(dDec()) + (uPlato() ? ' °P' : '') : +(+a).toFixed(3) + '–' + +(+b).toFixed(3)}</small></div>`
       )
-      .join('') + colorBar(c.ebc);
+      .join('') + colorBar(c.ebc, find('styles', R.style));
   fillCosts();
   updCart();
   fillWater();
@@ -2757,11 +2951,16 @@ const SRMC = [
   [35, '#4E1500'],
   [40, '#1E0A00']
 ];
-function colorBar(ebc) {
-  const mx = 40,
+function colorBar(ebc, st) {
+  /* 6.15.20 : plage attendue du style (SRM en base) sous la barre, comme les autres lignes du bilan */
+  const ex =
+      st && st.srm_min != null && st.srm_min !== '' && !isNaN(st.srm_min)
+        ? +cSrmV(st.srm_min).toFixed(cDec()) + '–' + +cSrmV(st.srm_max).toFixed(cDec())
+        : '-',
+    mx = 40,
     srm = Math.max(0, Math.min(mx, (+ebc || 0) / 1.97)),
     gr = SRMC.map(([v, c]) => c + ' ' + ((v / mx) * 100).toFixed(1) + '%').join(',');
-  return `<div class="bi cbar"><div class="bl"><span>Couleur de la bière</span><b>${cF(+ebc || 0)}</b></div><div class="cb" style="background:linear-gradient(90deg,${gr})"><i style="left:${((srm / mx) * 100).toFixed(1)}%"></i></div><div class="cs">${uSrm() ? '<span>0</span><span>10</span><span>20</span><span>30</span><span>40 SRM</span>' : '<span>0</span><span>20</span><span>40</span><span>60</span><span>80 EBC</span>'}</div></div>`;
+  return `<div class="bi cbar"><div class="bl"><span>Couleur de la bière</span><b>${cF(+ebc || 0)}</b></div><div class="cb" style="background:linear-gradient(90deg,${gr})"><i style="left:${((srm / mx) * 100).toFixed(1)}%"></i></div><div class="cs">${uSrm() ? '<span>0</span><span>10</span><span>20</span><span>30</span><span>40 SRM</span>' : '<span>0</span><span>20</span><span>40</span><span>60</span><span>80 EBC</span>'}</div><small>attendu : ${ex}</small></div>`;
 }
 let SSEL = 0;
 function stylesScreen() {
@@ -4253,7 +4452,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.15.12',
+const VER = '6.15.29',
   MASH = [
     'Palier Saccharification',
     'Palier I',
@@ -4506,7 +4705,10 @@ function htmlCode() {
             )
           );
         }),
-      tr(td('Ajouts de minéraux', ...IONS.map(k => (+(R.minadd || {})[k] || 0 ? nf(+R.minadd[k], 1) : '-')), '-', '-')),
+      ...(() => {
+        const a = minAdd();
+        return [tr(td('Ajout de sels', ...IONS.map(k => (a[k] ? nf(a[k], 1) : '-')), '-', '-'))];
+      })(),
       tr(td('TOTAL', ...IONS.map(k => nf(mt[k], 1)), '100', '-'), 'total'),
       tr(td('RATIO SO/CL', mt.cl > 0 ? nf(mt.so4 / mt.cl, 2) : '-'), 'total')
     ]),
@@ -4635,7 +4837,7 @@ function htmlCode() {
   ].join('\n');
 }
 /* le code HTML stocké pour chaque recette de la bibliothèque est recalculé quand le gabarit change (HTMLV) — jamais de liste de courses dedans */
-const HTMLV = 8; /* 6.13.0 : plus de glace */
+const HTMLV = 9; /* 6.15.21 : ajout de sels */
 function htmlRefreshAll() {
   const E = S.kv.equip;
   if (E.htmlv === HTMLV) return false;
@@ -5420,6 +5622,15 @@ document.addEventListener('click', async e => {
     wnorm();
     conception();
     save();
+  } else if (d.sclr !== undefined) {
+    /* 6.15.25 : gomme au bout d'une ligne de sel = champ vidé */
+    R.sels = R.sels || {};
+    delete R.sels[d.sclr];
+    const f = $(`[data-sa="${d.sclr}"]`);
+    if (f) f.value = '';
+    fillMin();
+    refresh();
+    save();
   } else if (d.wdel !== undefined) {
     R.water.splice(+d.wdel, 1);
     wnorm();
@@ -5508,9 +5719,19 @@ document.addEventListener('input', e => {
     save();
     return;
   }
-  if (d.ma !== undefined) {
-    R.minadd = R.minadd || {};
-    R.minadd[d.ma] = Math.max(0, parseFloat(t.value) || 0);
+  if (d.ap !== undefined) {
+    R.acid = R.acid || {};
+    R.acid[d.ap] = t.value === '' ? '' : +t.value;
+    /* curseur et champ de la part du lactique : l'un suit l'autre */
+    document.querySelectorAll(`[data-ap="${d.ap}"]`).forEach(x => x !== t && (x.value = t.value));
+    fillMin();
+    refresh();
+    save();
+    return;
+  }
+  if (d.sa !== undefined) {
+    R.sels = R.sels || {};
+    R.sels[d.sa] = Math.max(0, +gIn(parseFloat(t.value) || 0) || 0);
     fillMin();
     refresh();
     save();
@@ -5650,6 +5871,8 @@ document.addEventListener('input', e => {
           : d.mf === 't' /* 6.15.1 : température saisie dans l'unité choisie */
             ? Math.max(0, tIn(parseFloat(t.value) || 0))
             : Math.max(0, parseFloat(t.value) || 0);
+    /* 6.15.19 : la durée d'ébullition change les IBU (First Wort) et l'alerte des houblons en Ébullition : recalcul */
+    if (R.mash[d.mi].role === 'boil') refresh();
     save();
   } else if (d.t) {
     let nv = num(t.value);
@@ -6161,6 +6384,10 @@ if (typeof document !== 'undefined')
       /^pd-/,
       'Densité = 1 + (points de sucre extraits ÷ volume cumulé de la ligne) ÷ 1000 ; « - » avant l’ajout des grains.'
     ],
+    [/^sa-\w+-\w+$/, 'Apport de ce sel (mg/L) = grammes × teneur de l’ion (mg par g dans 1 L) ÷ volume d’eau (empâtage + rinçage).'],
+    [/^wph0$/, 'pH estimé sans acide (modèle EZ Water) = pH des malts en eau distillée + effet de l’alcalinité résiduelle de l’eau (épaisseur de la maische comprise).'],
+    [/^wac-(lac|pho)$/, 'Volume d’acide pour amener toute l’eau (empâtage + rinçage) au pH cible, selon la part de chaque acide.'],
+    [/^wpho-p$/, 'Part de l’acide phosphorique = 100 − part de l’acide lactique.'],
     [/^pk\d+$/, 'kWh = puissance (W) ÷ 1000 × durée (min) ÷ 60.'],
     [/^ec\d+$/, 'Coût = kWh × prix du kWh.'],
     [/^pe\d+$/, 'Coût = volume (L) ÷ 1000 × prix du m³.'],
@@ -6198,8 +6425,8 @@ if (typeof document !== 'undefined')
     if (/^cpx\d+$/.test(id)) return 'Estimation (' + cur() + ') = quantité à acheter × prix unitaire de la base.';
     if (el.closest('.mr')) {
       return el.classList.contains('nm')
-        ? 'Minéral ajouté automatiquement d’après la ligne « Ajout de minéraux » de l’eau.'
-        : 'Quantité (g) = ajout (mg/L) × volume d’eau de brassage (L) ÷ 1000.';
+        ? 'Sel ou acide ajouté automatiquement d’après « Eau & minéraux ».'
+        : 'Quantité (g) : sel saisi, ou acide calculé (ml × densité) dans « Eau & minéraux ».';
     }
     if (el.closest('tr.ea'))
       return el.classList.contains('nm')

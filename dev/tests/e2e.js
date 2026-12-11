@@ -1869,7 +1869,7 @@ async function scenarioApp(label) {
             /Lactose.*=500/i.test(pr.A.ing) &&
             pr.A.y === '1' &&
             pr.A.boil === 90 &&
-            /IPA/.test(pr.A.sty),
+            /^34C Experimental Beer/.test(pr.A.sty) /* « New England IPA » absent du BJCP 2021 → 34C (6.15.28) */,
           JSON.stringify([pr.H, pr.A])
         );
         check(
@@ -1986,36 +1986,17 @@ async function scenarioApp(label) {
             const w = ms => new Promise(r => setTimeout(r, ms)),
               nm = S.styles[3].name,
               o = {};
-            const xml = z => '<RECIPES><RECIPE><NAME>R1</NAME><STYLE><NAME>' + z + '</NAME></STYLE></RECIPE></RECIPES>',
-              it = [
-                { name: 'a.xml', text: xml('Zzz Style Inconnu') },
-                { name: 'b.xml', text: xml(nm) }
-              ];
-            const pr = bxAskStyles(it);
-            await w(300);
-            const d = document.querySelector('.bcdlg');
-            o.open = !!d;
-            o.rows = d ? d.querySelectorAll('.bcmap tr').length : 0;
-            o.ty = d ? d.querySelector('.bcmap .ty').textContent : '';
-            o.dl = !!(d && d.querySelector('#bcdl-styles option'));
-            d.querySelector('.bcmap input').value = nm;
-            d.querySelector('.ok').click();
-            await pr;
-            o.set = it[0].text.includes('<NAME>' + nm + '</NAME>');
-            const it2 = [{ name: 'c.xml', text: xml(nm) }];
-            o.none = (await bxAskStyles(it2)) && !document.querySelector('.bcdlg');
-            const it3 = [{ name: 'd.xml', text: xml('Zzz Style Inconnu') }],
-              p3 = bxAskStyles(it3);
-            await w(300);
-            document.querySelector('.bcdlg .no').click();
-            await p3;
-            o.txt = it3[0].text.includes('Zzz Style Inconnu');
+            o.unk = bxStyleImp('Zzz Style Inconnu');
+            o.kn = bxStyleImp(nm) === nm;
+            o.empty = bxStyleImp('') === '';
+            await w(0);
+            o.dlg = !!document.querySelector('.bcdlg');
             window.__bcManual = false;
             return o;
           });
           check(
-            'import : style absent de la base → boîte de correspondance (liste des styles), choix appliqué ; style connu = pas de boîte ; vide/« Garder en texte » = style conservé',
-            st.open && st.rows === 1 && st.ty === 'Style' && st.dl && st.set && st.none && st.txt,
+            'import : style absent du référentiel BJCP → 34C Experimental Beer ; style connu gardé ; vide = vide (6.15.28)',
+            /^34C Experimental Beer/.test(st.unk) && st.kn && st.empty && !st.dlg,
             JSON.stringify(st)
           );
         }
@@ -5143,7 +5124,7 @@ check(
     {
       const h = await page.evaluate(() => {
         S.kv.recipe.water = [{ n: S.eaux.find(e => +e.cl > 0).name, p: 100, l: 0 }];
-        S.kv.recipe.minadd = { ca: 20 };
+        S.kv.recipe.sels = { gypse: 5 };
         S.kv.recipe.sucre = 7;
         S.kv.recipe.ings = [{ n: 'Écorce d’orange', g: 12 }];
         return htmlCode();
@@ -5155,7 +5136,7 @@ check(
           /Phase 2/.test(h) &&
           /DF \(densité finale/.test(h) &&
           /Empâtage \+ rinçage:/.test(h) &&
-          /Ajouts de minéraux/.test(h) &&
+          /Ajout de sels/.test(h) &&
           /RATIO SO\/CL<\/td><td>[0-9]/.test(h) &&
           /CO2-vol<\/td><td>[0-9]/.test(h) &&
           /Resucrage \(g\/L\)<\/td><td>7,0/.test(h) &&
@@ -5166,7 +5147,7 @@ check(
           'Phase 1',
           'DF (densité finale',
           'Empâtage + rinçage',
-          'Ajouts de minéraux',
+          'Ajout de sels',
           'Écorce',
           'Densité post-ébullition'
         ]
@@ -5463,13 +5444,13 @@ check(
       S.conso.push({ name: 'Test cons', prix: 0.5 });
     });
     await page.click('[data-add="ings"]');
-    await page.fill('[data-k="ings"][data-f="n"] >> nth=-1', 'Minéral');
+    await page.fill('[data-k="ings"][data-f="n"] >> nth=-1', 'Sulfate');
     const acI = await page.evaluate(() => [...document.querySelectorAll('#dl-ings option')].map(o => o.value));
     await page.fill('[data-k="ings"][data-f="n"] >> nth=-1', 'Test c');
     const acC = await page.evaluate(() => [...document.querySelectorAll('#dl-ings option')].map(o => o.value));
     check(
       'conception : autocomplétion de la section fusionnée = contenu des 2 tables (ingrédients et consommables)',
-      acI.includes('Minéral Ca (g)') && acC.includes('Test cons'),
+      acI.includes('Sulfate de calcium (gypse)') && acC.includes('Test cons'),
       JSON.stringify([acI.length, acC])
     );
     await page.fill('[data-k="ings"][data-f="n"] >> nth=-1', 'Test cons');
@@ -5736,7 +5717,8 @@ check(
       m: S.eaux.filter(x => x.type === 'minérales').length,
       o: S.eaux.filter(x => x.type === 'osmosée').length,
       cons:
-        ['Ca', 'Mg', 'Na', 'Cl', 'SO4', 'HCO3'].every(k => S.ings.some(x => x.name === 'Minéral ' + k + ' (g)')) &&
+        SALTS.every(([, n]) => S.ings.some(x => x.name === n)) &&
+        !S.ings.some(x => /^Minéral/.test(x.name)) &&
         !S.conso.some(x => /^Minéral/.test(x.name)),
       sty: S.styles.filter(x => x.ca_max > 0 || x.so4_max > 0).length,
       tot: S.styles.length,
@@ -5746,7 +5728,7 @@ check(
       })()
     }));
     check(
-      'bases : eaux de ville / minérales / osmosée, 6 minéraux dans les ingrédients (plus dans les consommables), profils d’eau par style (mini/maxi)',
+      'bases : eaux de ville / minérales / osmosée, 7 sels dans les ingrédients (plus de « Minéral X »), profils d’eau par style (mini/maxi)',
       wd.v >= 30 && wd.m >= 15 && wd.o === 1 && wd.cons && wd.sty >= wd.tot - 9 && wd.ipa && wd.ipa[1] > wd.ipa[0],
       JSON.stringify(wd)
     );
@@ -5754,9 +5736,9 @@ check(
     await page.evaluate(() => {
       const R = S.kv.recipe;
       R.water = [];
-      R.minadd = {};
+      R.sels = {};
       R.style = S.styles.find(x => /American IPA/.test(x.name)).name;
-      S.ings.find(x => x.name === 'Minéral Ca (g)').prix_g = 0.5;
+      S.ings.find(x => x.name === 'Sulfate de calcium (gypse)').prix_g = 0.5;
       conception();
     });
     await page.click('[data-wadd="1"]');
@@ -5765,8 +5747,8 @@ check(
     await page.fill('[data-wi="1"][data-wf="n"]', 'Paris');
     await page.fill('[data-wi="0"][data-wf="p"]', '50');
     await page.fill('[data-wi="1"][data-wf="p"]', '50');
-    await page.fill('[data-ma="so4"]', '100');
-    await page.fill('[data-ma="ca"]', '40');
+    await page.fill('[data-sa="gypse"]', '5');
+    await page.fill('[data-sa="cacl2"]', '2');
     await wait(200);
     const mw = await page.evaluate(async () => ({
       ca: document.querySelector('#wt-ca').textContent,
@@ -5785,17 +5767,18 @@ check(
       'eau & minéraux : mélange pondéré + ajouts, attendus du style, consommables automatiques (>0), enregistré',
       /^8\d,|^9\d|^\d+/.test(mw.ca) &&
         mw.ty === 'ville' &&
-        mw.rows.length === 2 &&
-        /Minéral Ca/.test(mw.rows.join()) &&
+        mw.rows.length === 3 &&
+        /Acide lactique/.test(mw.rows[2]) &&
+        /Sulfate de calcium/.test(mw.rows.join()) &&
         mw.ro &&
         /50–150/.test(mw.exp) &&
-        /Minéral SO4/.test(mw.rows.join()) &&
+        /Chlorure de calcium/.test(mw.rows.join()) &&
         JSON.parse(mw.rt).length === 2 &&
         parseFloat(mw.cost.replace(',', '.')) > 0,
       JSON.stringify(mw)
     );
     check(
-      'eau & minéraux : ordre des tableaux (levures, eau, ingrédients) et total Ca = 50 % Paris + 40',
+      'eau & minéraux : ordre des tableaux (levures, eau, ingrédients) et total Ca = 50 % Paris + apport des sels',
       await page.evaluate(() => {
         const h = [...document.querySelectorAll('.col .panel h3')].map(x => x.textContent);
         const i = h.findIndex(x => /Levures/.test(x)),
@@ -5806,14 +5789,14 @@ check(
           j < k &&
           Math.abs(
             parseFloat(document.querySelector('#wt-ca').textContent.replace(',', '.')) -
-              (S.eaux.find(x => x.name === 'Paris').ca * 0.5 + 40)
+              (S.eaux.find(x => x.name === 'Paris').ca * 0.5 + minAdd().ca)
           ) < 0.6
         );
       })
     );
     await page.evaluate(() => {
       S.kv.recipe.water = [];
-      S.kv.recipe.minadd = {};
+      S.kv.recipe.sels = {};
       conception();
     });
     await page.evaluate(() => {
@@ -6224,7 +6207,7 @@ check(
         { n: 'Épernay', p: 50, l: 0 },
         { n: 'Paris', p: 50, l: 0 }
       ];
-      R.minadd = { ca: 40 };
+      R.sels = { caco3: 1 };
       conception();
       await new Promise(r => setTimeout(r, 120));
       const v = id => parseFloat(document.querySelector(id).textContent.replace(',', '.')),
@@ -6259,6 +6242,7 @@ check(
         expb: rp * 0.5,
         ok1,
         bad,
+        add: minAdd().ca,
         order: before.map(x => x.split('|')[0] + ':' + x.split('|')[1]).join(' / ')
       };
     });
@@ -6267,10 +6251,11 @@ check(
       Math.abs(sb.a - sb.exp) < 0.01 &&
         Math.abs(sb.b - sb.expb) < 0.01 &&
         Math.abs(sb.sub - (sb.a + sb.b)) < 0.02 &&
-        Math.abs(sb.tot - (sb.sub + 40)) < 0.02 &&
+        sb.add > 0 &&
+        Math.abs(sb.tot - (sb.sub + sb.add)) < 0.02 &&
         sb.ok1 &&
         sb.bad &&
-        /Sous-total[^/]*\/ addr:Ajout/.test(sb.order.replace(/sum:Sous-total/, 'sum:Sous-total')),
+        /Sous-total[^/]*\/ addr salth:Sels ajout/.test(sb.order.replace(/sum:Sous-total/, 'sum:Sous-total')),
       JSON.stringify(sb)
     );
     await nav(page, 'malts');
@@ -6544,7 +6529,7 @@ check(
     check(
       'normalisation : autocomplétion = tables Ingrédients + Consommables ; un consommable choisi passe dans les consommables ; colonne « unité » (base + conception + CSV)',
       cu.dl.includes('Zzz Whirlfloc Cons') &&
-        cu.dl.some(n => /Minéral Ca/.test(n)) &&
+        cu.dl.some(n => /Sulfate de calcium/.test(n)) &&
         cu.moved &&
         cu.unres === 0 &&
         cu.col === 'name,unite,prix,stock' &&
@@ -7538,6 +7523,63 @@ check(
         return o;
       });
       check('Calculer (6.14.16 / 6.14.19) : malts et houblon à 0 g ajustés à la DI et à l’IBU cibles ; dry hop seul à 0 g = message d’erreur', z0.ok && z0.dry, JSON.stringify(z0));
+      /* 6.15.15 : IBU Tinseth sur le volume de fin d'ébullition ; First Wort = durée d'ébullition × 1,10 (champ Min
+         ignoré, grisé, suit la durée d'ébullition) ; Dry hop = 0 ; plus de coefficients First Wort / Dry hop */
+      const fwh = await page.evaluate(async () => {
+        const w = ms => new Promise(r => setTimeout(r, ms)),
+          R = S.kv.recipe,
+          r0 = JSON.stringify(R),
+          o = {},
+          h0 = S.hops.find(h => +h.alpha_min > 0) || S.hops[0],
+          b = mrow('boil');
+        b.m = 60;
+        R.hops = [
+          { n: h0.name, g: 20, use: 'Ébullition', t: 60 },
+          { n: h0.name, g: 20, use: 'First Wort', t: 15 },
+          { n: h0.name, g: 20, use: 'Dry hop', t: 3 }
+        ];
+        const c = compute(),
+          al = (+h0.alpha_min + +h0.alpha_max) / 2,
+          VE = wcalc().vpost,
+          eb = 1.65 * Math.pow(0.000125, c.og - 1) * ((1 - Math.exp(-0.04 * 60)) / 4.15) * (((al / 100) * 20 * 1000) / VE);
+        o.v = VE > 0 && VE !== +S.kv.equip.vol;
+        o.eb = Math.abs(c.ibus[0] - eb) < 1e-9;
+        o.fw = Math.abs(c.ibus[1] - 1.1 * c.ibus[0]) < 1e-9;
+        o.dry = c.ibus[2] === 0;
+        show('conception');
+        await w(200);
+        const t = () => document.querySelector('.rin[data-k="hops"][data-i="1"][data-f="t"]');
+        o.ui = t().disabled && t().value === '' && !document.querySelector('.rin[data-k="hops"][data-i="0"][data-f="t"]').disabled;
+        b.m = 75;
+        refresh();
+        o.suit = t().value === '' && Math.abs(compute().ibus[1] / compute().ibus[0] - 1.1) > 0.01;
+        const u = document.querySelector('.rin[data-k="hops"][data-i="1"][data-f="use"]');
+        u.value = 'Ébullition';
+        u.dispatchEvent(new Event('change', { bubbles: true }));
+        u.dispatchEvent(new Event('input', { bubbles: true }));
+        await w(100);
+        o.back = !t().disabled && t().value === '15';
+        show('params');
+        await w(200);
+        /* 6.15.16 : coefficients First Wort / Dry hop réglables, lus par le calcul */
+        const cf = document.querySelector('[data-cf="First Wort"]');
+        o.par = !!cf && !!document.querySelector('[data-cf="Dry hop"]') && cf.value === '1.1';
+        const e0 = S.kv.equip.coef['First Wort'], d0 = S.kv.equip.coef['Dry hop'];
+        S.kv.equip.coef['First Wort'] = 1.3;
+        S.kv.equip.coef['Dry hop'] = 0.1;
+        R.hops[1].use = 'First Wort';
+        b.m = 60; /* durée d'ébullition de « c » (75 plus haut) */
+        const c2 = compute();
+        o.cfw = Math.abs(c2.ibus[1] / (1.3 / 1.1) - c.ibus[1]) < 1e-9 && c2.ibus[2] > 0;
+        o.cfwd = [c2.ibus[1], c.ibus[1], c2.ibus[2]];
+        S.kv.equip.coef['First Wort'] = e0;
+        S.kv.equip.coef['Dry hop'] = d0;
+        b.m = 60;
+        S.kv.recipe = JSON.parse(r0);
+        show('conception');
+        return o;
+      });
+      check('IBU (6.15.15) : Ébullition = Tinseth sur le volume de fin d’ébullition ; First Wort (Min 15, ébullition 60) = 1,10 × Ébullition 60 min ; Dry hop = 0 ; champ Min grisé = durée d’ébullition, suivi en direct, rendu au changement d’usage ; coefficients First Wort / Dry hop réglables (1,10 / 0 par défaut) et lus par le calcul (6.15.16)', Object.values(fwh).every(Boolean), JSON.stringify(fwh));
       check('traductions corrigées (6.14.13 : filtre Réalisé, logo, phases, électricité) ; thème clair : icônes noires sans fond en fin de ligne des bases, croix rouge', Object.values(t613).every(Boolean), JSON.stringify(t613));
     }
     check('aucune erreur JavaScript pendant tout le scénario', errs.length === 0, errs.join(' | '));
@@ -8709,7 +8751,7 @@ async function scenarioI18n() {
       'HTML (6.10.0) : plus de ligne « Brassin N° » ni de tableau ÉLECTRICITÉ ; version du gabarit 8 (6.13.0 : sans glace)',
       await page.evaluate(() => {
         const h = htmlCode();
-        return !/Brassin N°/.test(h) && !/ÉLECTRICITÉ/.test(h) && /PARAMETRES/.test(h) && /LEVURE/.test(h) && HTMLV === 8 && !/glace/i.test(h);
+        return !/Brassin N°/.test(h) && !/ÉLECTRICITÉ/.test(h) && /PARAMETRES/.test(h) && /LEVURE/.test(h) && HTMLV === 9 && !/glace/i.test(h);
       })
     );
     {

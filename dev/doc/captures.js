@@ -138,6 +138,8 @@ function binary() {
     S.ings.forEach(i => (i.stock = 500));
     S.conso.forEach(c => (c.stock = 200));
     S.kv.equip.courses = [];
+    S.kv.recipe.sels = { gypse: 4, cacl2: 2 };
+    S.kv.recipe.acid = { ph: 5.4, lac: 100 };
     show('conception');
   });
   await wait(1500);
