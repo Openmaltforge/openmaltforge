@@ -5767,8 +5767,8 @@ check(
       'eau & minéraux : mélange pondéré + ajouts, attendus du style, consommables automatiques (>0), enregistré',
       /^8\d,|^9\d|^\d+/.test(mw.ca) &&
         mw.ty === 'ville' &&
-        mw.rows.length === 3 &&
-        /Acide lactique/.test(mw.rows[2]) &&
+        mw.rows.length === 4 &&
+        /Acide lactique/.test(mw.rows[2]) && /Acide phosphorique/.test(mw.rows[3]) &&
         /Sulfate de calcium/.test(mw.rows.join()) &&
         mw.ro &&
         /50–150/.test(mw.exp) &&

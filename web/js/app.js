@@ -913,8 +913,8 @@ if (BX_LAND && BX_LAND.addEventListener)
 document.addEventListener('change', e => {
   if (!e.target || e.target.id !== 'wateradj' || !S.kv) return;
   S.kv.equip.waterAdj = e.target.checked;
-  /* 6.15.27 : passage à 0 = sels et acide de la recette en cours vidés (pH cible et part du lactique reviennent aux
-     valeurs par défaut) ; remis à 1, la saisie reprend à vide */
+  /* 6.15.27 : passage à 0 = sels et acide de la recette en cours vidés (pH cible 5,4 et part du lactique 50 %
+     reviennent aux valeurs par défaut, 6.15.31) ; remis à 1, la saisie reprend à vide */
   if (!e.target.checked) {
     S.kv.recipe.sels = {};
     delete S.kv.recipe.acid;
@@ -2467,7 +2467,8 @@ function minSub() {
 /* apport des sels (mg/L) = Σ g de sel × mg d'ion par g ÷ volume d'eau (empâtage + rinçage, celui du mélange) */
 /* 6.15.23 : Réglages › « Modification de l'eau (sels et acides) » : désactivée = ni sels ni acides (valeurs gardées) */
 const wAdj = () => !S.kv || S.kv.equip.waterAdj !== false,
-  PH_DEF = 5.4;
+  PH_DEF = 5.4,
+  LAC_DEF = 50; /* 6.15.31 : part du lactique par défaut (%) */
 function minAdd(only) {
   const G = S.kv.recipe.sels || {},
     V = wTot(),
@@ -2525,7 +2526,7 @@ function mashPh() {
   if (wAdj() && !isNaN(tg) && tg < o.ph0) {
     const meqL = (o.ph0 - tg) / k /* mEq/L d'acide dans l'eau d'empâtage */,
       meq = meqL * wTot() /* même concentration dans toute l'eau (empâtage + rinçage) */,
-      pl = Math.max(0, Math.min(100, A.lac === undefined || A.lac === '' ? 100 : +A.lac)) / 100;
+      pl = Math.max(0, Math.min(100, A.lac === undefined || A.lac === '' ? LAC_DEF : +A.lac)) / 100;
     o.lac = (meq * pl) / acidMeq('lac', tg);
     o.pho = (meq * (1 - pl)) / acidMeq('pho', tg);
     o.ph = tg;
@@ -2571,34 +2572,32 @@ const minRows = () =>
     )
     .join('');
 function mineralPanel() {
+  /* 6.15.30 : interrupteur « Modification de l’eau » sur 0 = section absente de la Conception */
+  if (!wAdj()) return '';
   const R = S.kv.recipe,
     W = R.water;
   let h = `<div class="panel" id="wmin"><h3>💧 Eau & minéraux<button data-wadd="1">＋</button></h3><div class="scr"><table class="wm"><tr><th>Eau</th><th>${uGal() ? 'Gallons' : 'Litres'}</th><th>%</th>${IONS.map(k => `<th>${EIL[k]}</th>`).join('')}<th></th></tr>`;
   W.forEach((x, i) => {
     h += `<tr><td><input class="nm rin" list="dl-eaux" data-wi="${i}" data-wf="n" value="${esc(x.n)}" placeholder="3 lettres min…"></td><td><input class="rin" type="number" min="0" step="0.1" data-wi="${i}" data-wf="l" value=""${WMODE === 'p' ? ' readonly' : ''}></td><td><input class="rin" type="number" min="0" step="0.1" data-wi="${i}" data-wf="p" value="${esc(x.p ?? 0)}"${WMODE === 'g' ? ' readonly' : ''}></td>${IONS.map(k => `<td class="pc" id="wv-${i}-${k}"></td>`).join('')}<td class="xc"><button class="cart" tabindex="-1" aria-hidden="true" hidden>🛒</button><button class="x" data-wdel="${i}" title="Supprimer">✕</button></td></tr>`;
   });
-  if (wAdj()) h += `<tr class="sum"><td>Sous-total (mg/L)</td><td id="wsl"></td><td id="wsp"></td>${IONS.map(k => `<td id="ws-${k}"></td>`).join('')}<td></td></tr>`;
-  if (wAdj()) {
-    h += `<tr class="addr salth"><td colspan="3">Sels ajoutés (${gU()})</td>${IONS.map(() => '<td></td>').join('')}<td></td></tr>`;
-    SALTS.forEach(([k, n]) => {
-      const g = +(R.sels || {})[k] || 0;
-      h += `<tr class="addr"><td>${n}</td><td><input class="rin" type="number" min="0" step="0.1" data-sa="${k}" value="${g ? gFld(g) : ''}" placeholder="0"></td><td></td>${IONS.map(i => `<td class="pc" id="sa-${k}-${i}"></td>`).join('')}<td class="xc"><button class="x sclr" data-sclr="${k}" title="Vider le champ">${ic('eraser')}</button></td></tr>`;
-    });
-    h += `<tr class="sum"><td colspan="3">Ajout de sels (mg/L)</td>${IONS.map(k => `<td class="pc" id="wa-${k}"></td>`).join('')}<td></td></tr>`;
-  }
-  if (wAdj()) h += `<tr class="sum"><td colspan="3">Total (mg/L) = sous-total + ajout</td>${IONS.map(k => `<td class="pc" id="wt-${k}"></td>`).join('')}<td></td></tr>`;
+  h += `<tr class="sum"><td>Sous-total (mg/L)</td><td id="wsl"></td><td id="wsp"></td>${IONS.map(k => `<td id="ws-${k}"></td>`).join('')}<td></td></tr>`;
+  h += `<tr class="addr salth"><td colspan="3">Sels ajoutés (${gU()})</td>${IONS.map(() => '<td></td>').join('')}<td></td></tr>`;
+  SALTS.forEach(([k, n]) => {
+    const g = +(R.sels || {})[k] || 0;
+    h += `<tr class="addr"><td>${n}</td><td><input class="rin" type="number" min="0" step="0.1" data-sa="${k}" value="${g ? gFld(g) : ''}" placeholder="0"></td><td></td>${IONS.map(i => `<td class="pc" id="sa-${k}-${i}"></td>`).join('')}<td class="xc"><button class="x sclr" data-sclr="${k}" title="Vider le champ">${ic('eraser')}</button></td></tr>`;
+  });
+  h += `<tr class="sum"><td colspan="3">Ajout de sels (mg/L)</td>${IONS.map(k => `<td class="pc" id="wa-${k}"></td>`).join('')}<td></td></tr>`;
+  h += `<tr class="sum"><td colspan="3">Total (mg/L) = sous-total + ajout</td>${IONS.map(k => `<td class="pc" id="wt-${k}"></td>`).join('')}<td></td></tr>`;
   h += `<tr class="exp"><td colspan="3"><small>attendu</small></td>${IONS.map(k => `<td class="pc" id="we-${k}"></td>`).join('')}<td></td></tr>`;
   h += `<tr class="rat"><td colspan="3">Ratio SO₄/Cl</td><td class="pc" id="wrat" colspan="2"></td><td colspan="5"></td></tr><tr class="exp"><td colspan="3"><small>attendu</small></td><td class="pc" id="wrat-e" colspan="2"></td><td colspan="5"></td></tr>`;
-  if (wAdj()) {
-    const A = R.acid || {};
-    h += `<tr class="addr salth"><td colspan="3">pH d’empâtage</td>${IONS.map(() => '<td></td>').join('')}<td></td></tr>`;
-    h += `<tr class="addr"><td colspan="3">pH estimé sans acide</td><td class="pc" id="wph0" colspan="2"></td><td colspan="5"></td></tr>`;
-    h += `<tr class="addr"><td colspan="3">pH cible</td><td colspan="2"><input class="rin" type="number" min="4" max="7" step="0.01" data-ap="ph" value="${esc(A.ph ?? PH_DEF)}" placeholder="${PH_DEF}"></td><td colspan="5"></td></tr>`;
-    h += `<tr class="addr"><td colspan="3">Part de l’acide lactique (%)</td><td colspan="6"><span class="lacw"><input class="rin" type="number" min="0" max="100" step="1" data-ap="lac" value="${esc(A.lac ?? 100)}"><input class="lacr" type="range" min="0" max="100" step="1" data-ap="lac" value="${esc(A.lac ?? 100)}" title="Part de l’acide lactique (%)"><span>Phosphorique (%)</span><input class="rin" id="wpho-p" type="number" readonly tabindex="-1"></span></td><td></td></tr>`;
-    h += `<tr class="addr"><td colspan="3">Acide lactique 80 % (ml)</td><td class="pc" id="wac-lac" colspan="2"></td><td colspan="5"></td></tr>`;
-    h += `<tr class="addr"><td colspan="3">Acide phosphorique 75 % (ml)</td><td class="pc" id="wac-pho" colspan="2"></td><td colspan="5"></td></tr>`;
-    h += `<tr class="sum"><td colspan="3">pH d’empâtage estimé</td><td class="pc" id="wph" colspan="2"></td><td colspan="5"></td></tr>`;
-  }
+  const A = R.acid || {};
+  h += `<tr class="addr salth"><td colspan="3">pH d’empâtage</td>${IONS.map(() => '<td></td>').join('')}<td></td></tr>`;
+  h += `<tr class="addr"><td colspan="3">pH estimé sans acide</td><td class="pc" id="wph0" colspan="2"></td><td colspan="5"></td></tr>`;
+  h += `<tr class="addr"><td colspan="3">pH cible</td><td colspan="2"><input class="rin" type="number" min="4" max="7" step="0.01" data-ap="ph" value="${esc(A.ph ?? PH_DEF)}" placeholder="${PH_DEF}"></td><td colspan="5"></td></tr>`;
+  h += `<tr class="addr"><td colspan="3">Part de l’acide lactique (%)</td><td colspan="6"><span class="lacw"><input class="rin" type="number" min="0" max="100" step="1" data-ap="lac" value="${esc(A.lac ?? LAC_DEF)}"><input class="lacr" type="range" min="0" max="100" step="1" data-ap="lac" value="${esc(A.lac ?? LAC_DEF)}" title="Part de l’acide lactique (%)"><span>Phosphorique (%)</span><input class="rin" id="wpho-p" type="number" readonly tabindex="-1"></span></td><td></td></tr>`;
+  h += `<tr class="addr"><td colspan="3">Acide lactique 80 % (ml)</td><td class="pc" id="wac-lac" colspan="2"></td><td colspan="5"></td></tr>`;
+  h += `<tr class="addr"><td colspan="3">Acide phosphorique 75 % (ml)</td><td class="pc" id="wac-pho" colspan="2"></td><td colspan="5"></td></tr>`;
+  h += `<tr class="sum"><td colspan="3">pH d’empâtage estimé</td><td class="pc" id="wph" colspan="2"></td><td colspan="5"></td></tr>`;
   return h + `</table></div><div class="wchk" id="wlchk"></div><datalist id="dl-eaux"></datalist></div>`;
 }
 function fillMin() {
@@ -2695,7 +2694,7 @@ function fillMin() {
     f('#wac-pho', nf(P.pho || 0, 1));
     const pp = $('#wpho-p'),
       lc = (S.kv.recipe.acid || {}).lac;
-    if (pp) pp.value = 100 - Math.max(0, Math.min(100, lc === undefined || lc === '' ? 100 : +lc));
+    if (pp) pp.value = 100 - Math.max(0, Math.min(100, lc === undefined || lc === '' ? LAC_DEF : +lc));
   }
   const wr = $('#wrat'),
     we = $('#wrat-e');
@@ -4452,7 +4451,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.15.29',
+const VER = '6.15.31',
   MASH = [
     'Palier Saccharification',
     'Palier I',
