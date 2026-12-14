@@ -329,3 +329,15 @@ const WRAT = {
     roggenbier: 1.5,
     sahti: 0.5
   };
+/* 6.15.32 : sucres de la base Ingrédients [nom, potentiel (L°/kg), part fermentescible (%)] — 1 PPG = 8,345 L°/kg ;
+   un sucre se dissout entièrement (pas de rendement de brassage) ; lactose et maltodextrine ne fermentent pas */
+const SUGARS = [
+  ['Sucre blanc', 384, 100],
+  ['Dextrose', 350, 100],
+  ['Sucre candi', 380, 100],
+  ['Miel', 290, 95],
+  ['Lactose', 292, 0],
+  ['Maltodextrine', 334, 0],
+  ['Cassonade blonde', 384, 100] /* 6.15.34 */,
+  ['Cassonade brune', 384, 100]
+];

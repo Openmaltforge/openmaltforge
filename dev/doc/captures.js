@@ -107,7 +107,7 @@ function binary() {
   /* panneau repéré par son titre français, traduit dans la langue des captures */
   const panel = t => page.locator('#main .panel').filter({ has: page.locator('h3', { hasText: TR[t] || t }) });
   const TR = {};
-  for (const t of ['Malts', 'Houblons', 'Eau & minéraux', 'Ingrédients & consommables', 'Courses', 'Bilan de la recette', 'Paliers d’empâtage', 'Quantités d’eau', 'Resucrage & CO₂', 'Récapitulatif des coûts', 'Analyse organoleptique du brassin', 'Équipement & process', 'Réglages', 'Polices de caractères'])
+  for (const t of ['Malts', 'Houblons', 'Eau & minéraux', 'Ingrédients', 'Courses', 'Bilan de la recette', 'Paliers d’empâtage', 'Quantités d’eau', 'Resucrage & CO₂', 'Récapitulatif des coûts', 'Analyse organoleptique du brassin', 'Équipement & process', 'Réglages', 'Polices de caractères'])
     TR[t] = await page.evaluate(t => (LANG === 'fr' ? t : i18nT(t) || t), t);
 
   // --- recette de démonstration ---
@@ -126,7 +126,7 @@ function binary() {
       { n: 'Mosaic', g: 60, use: 'Dry hop', t: 0 }
     ];
     const ing = S.ings.find(i => /Irish moss|Mousse/i.test(i.name)) || S.ings[0];
-    R.ings = [{ n: ing.name, g: 6 }];
+    R.ings = [{ n: ing.name, g: 6 }, { n: 'Dextrose', g: 200, u: 'Ébullition' }]; /* 6.15.32 : sucre d'ébullition */
     const cap = S.conso.find(c => /capsule/i.test(c.name)) || S.conso[0];
     /* captures en anglais : nom de démonstration en anglais (donnée de la base, jamais traduite) */
     if (LANG !== 'fr') cap.name = 'Bottle caps';
@@ -149,7 +149,7 @@ function binary() {
   await shot('conception-malts', panel('Malts'));
   await shot('conception-houblons', panel('Houblons'));
   await shot('conception-eau', panel('Eau & minéraux'));
-  await shot('conception-ingredients', panel('Ingrédients & consommables'));
+  await shot('conception-ingredients', panel('Ingrédients'));
   /* quantité figée devenue insuffisante : triangle orange */
   await page.evaluate(() => {
     const h = S.kv.recipe.hops.find(x => x.n === 'Mosaic');

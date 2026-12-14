@@ -6386,3 +6386,6 @@ header #thsw {
 :root.light .wm button.sclr {
   color: var(--t);
 }
+/* 6.15.34 : fenêtre de Calculer avec un sucre fermentescible : choix malts / sucres */
+.bcdlg .adjk { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.bcdlg .adjk label { display: flex; align-items: center; gap: 8px; cursor: pointer; }

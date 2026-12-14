@@ -2333,7 +2333,7 @@ check(
               ci = mi();
             o.add = ci >= 0 && Math.abs(L[ci].q - exp) < 0.002 && L[ci].r.auto === undefined;
             o.panel = !!document.querySelector('#courses > .panel table.cour') && /Courses/.test(document.querySelector('#courses h3').textContent);
-            o.below = document.querySelector('#courses').previousElementSibling.textContent.includes('Ingrédients');
+            o.below = document.querySelector('#courses').previousElementSibling.textContent.includes('Consommables'); /* 6.15.32 : sous la section Consommables */
             o.noeye = !document.querySelector('#copen') && !document.querySelector('#cclr') && !!document.querySelector('#cpp');
             const h = coursesHtml();
             o.html = h.includes(d.name) && /Liste de courses/.test(h) && /@page/.test(h) && /Total estimé/.test(h);
@@ -2393,7 +2393,7 @@ check(
             return o;
           });
           check(
-            'Courses : caddie (stock − quantité < 0) devant ✕ en Conception et dans les écrans de base (Eaux : minérales seulement), section sous « Ingrédients & consommables », popup (quantités modifiables, ✕, imprimante), feuille imprimable',
+            'Courses : caddie (stock − quantité < 0) devant ✕ en Conception et dans les écrans de base (Eaux : minérales seulement), section sous « Consommables », popup (quantités modifiables, ✕, imprimante), feuille imprimable',
             cr.hid && cr.show && cr.before && cr.add && cr.panel && cr.below && cr.noeye && cr.html && cr.edit && cr.ifr && cr.del && cr.dbshow && cr.dbadd && cr.dbhide && cr.dbdef && cr.eaux && cr.align && cr.eadd,
             JSON.stringify(cr)
           );
@@ -5449,8 +5449,8 @@ check(
     await page.fill('[data-k="ings"][data-f="n"] >> nth=-1', 'Test c');
     const acC = await page.evaluate(() => [...document.querySelectorAll('#dl-ings option')].map(o => o.value));
     check(
-      'conception : autocomplétion de la section fusionnée = contenu des 2 tables (ingrédients et consommables)',
-      acI.includes('Sulfate de calcium (gypse)') && acC.includes('Test cons'),
+      'conception (6.15.32) : autocomplétion de la section Ingrédients = table des ingrédients seulement',
+      acI.includes('Sulfate de calcium (gypse)') && !acC.includes('Test cons'),
       JSON.stringify([acI.length, acC])
     );
     await page.fill('[data-k="ings"][data-f="n"] >> nth=-1', 'Test cons');
@@ -5465,8 +5465,8 @@ check(
       ord: [...document.querySelectorAll('.col .panel h3')].map(h => h.textContent).join('|')
     }));
     check(
-      'conception : section unique « Ingrédients & consommables », une ligne rangée selon la table du nom, coût calculé, enregistré',
-      /2,00/.test(cs.c) && cs.rt.length === 1 && /Ingrédients &[^|]*consommables/.test(cs.ord) && !/\|\s*.?\s*Consommables\s*(\||$)/.test(cs.ord),
+      'conception (6.15.32) : sections Ingrédients et Consommables séparées, un nom de consommable saisi dans Ingrédients passe dans Consommables, coût calculé, enregistré',
+      /2,00/.test(cs.c) && cs.rt.length === 1 && /Ingrédients[^|]*\|[^|]*Consommables/.test(cs.ord),
       JSON.stringify(cs)
     );
     await page.evaluate(() => {
