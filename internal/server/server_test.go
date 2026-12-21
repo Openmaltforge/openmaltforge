@@ -359,3 +359,32 @@ func TestPolices(t *testing.T) {
 		t.Errorf("police dans l'export : %q", v)
 	}
 }
+
+// 6.16.3 : /api/mail écrit les fichiers (noms nettoyés) dans <dossier>/envois/<date>/ puis ouvre le logiciel de mail.
+func TestMail(t *testing.T) {
+	dir := t.TempDir()
+	_, ts := newServer(t, dir)
+	var subj string
+	var got []string
+	MailTo = func(s string, f []string) error { subj, got = s, f; return nil }
+	defer func() { MailTo = desktop.MailTo }()
+	body := []byte(`{"sujet":"Recette : Ambera","fichiers":[{"nom":"Ambera.xml","b64":"PGE+PC9hPg=="},{"nom":"../x/A:b.json","b64":"e30="}]}`)
+	if r, _ := do(t, "POST", ts.URL+"/api/mail", body, nil); r.StatusCode != 403 {
+		t.Errorf("sans en-tête : %d", r.StatusCode)
+	}
+	r, b := do(t, "POST", ts.URL+"/api/mail", body, map[string]string{"X-OpenMaltForge": "1"})
+	if r.StatusCode != 200 {
+		t.Fatalf("envoi : %d %s", r.StatusCode, b)
+	}
+	if subj != "Recette : Ambera" || len(got) != 2 || filepath.Base(got[1]) != "A_b.json" {
+		t.Fatalf("appel : %q %v", subj, got)
+	}
+	for i, want := range []string{"<a></a>", "{}"} {
+		if c, err := os.ReadFile(got[i]); err != nil || string(c) != want || !strings.HasPrefix(got[i], filepath.Join(dir, "envois")) {
+			t.Errorf("fichier %s : %q %v", got[i], c, err)
+		}
+	}
+	if r, _ := do(t, "POST", ts.URL+"/api/mail", []byte(`{"fichiers":[{"nom":"..","b64":"e30="}]}`), map[string]string{"X-OpenMaltForge": "1"}); r.StatusCode != 400 {
+		t.Errorf("nom invalide : %d", r.StatusCode)
+	}
+}

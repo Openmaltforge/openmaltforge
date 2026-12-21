@@ -27,10 +27,10 @@ import (
 )
 
 // Keys : clés de l'état (navigateur), même ordre que TABLES dans js/app.js.
-var Keys = []string{"malts", "hops", "yeasts", "styles", "ings", "conso", "eaux", "eau", "elec", "consl", "proc", "biblio", "html"}
+var Keys = []string{"malts", "hops", "yeasts", "styles", "ings", "conso", "eaux", "eau", "elec", "consl", "proc", "biblio", "html", "brassins"}
 
 // table de chaque clé de liste (pour les tables « à remplir » d'une base reprise)
-var keyTable = map[string]string{"styles": "style", "biblio": "bibliotheque", "html": "html"}
+var keyTable = map[string]string{"styles": "style", "biblio": "bibliotheque", "html": "html", "brassins": "brassins"}
 
 func init() {
 	for _, s := range db.Lists {
@@ -122,6 +122,8 @@ func (s *Store) Load() ([]byte, error) {
 			err = loadStyles(d, &lb)
 		case "biblio":
 			err = db.WriteBiblio(d, &lb)
+		case "brassins":
+			err = db.WriteBrassins(d, &lb)
 		case "html":
 			err = db.WriteHtml(d, &lb)
 		default:
@@ -484,6 +486,8 @@ func (s *Store) Save(state []byte) error {
 			switch k {
 			case "biblio":
 				err = db.UpsertBiblio(tx, i+1, raw)
+			case "brassins":
+				err = db.UpsertBrassin(tx, i+1, raw)
 			case "html":
 				err = db.UpsertHtml(tx, i+1, raw)
 			default:
@@ -495,8 +499,8 @@ func (s *Store) Save(state []byte) error {
 			}
 		}
 		n := len(sec.rows)
-		if k == "biblio" {
-			err = db.DeleteBiblioFrom(tx, n+1)
+		if k == "biblio" || k == "brassins" {
+			err = db.DeleteWithRecipeFrom(tx, keyTable[k], n+1)
 		} else {
 			_, err = tx.Exec(`DELETE FROM "`+keyTable[k]+`" WHERE id > ?`, n)
 		}
