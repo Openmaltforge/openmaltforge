@@ -209,6 +209,30 @@ func sqliteFile(t *testing.T, stmts ...string) []byte {
 	return b
 }
 
+// Si la base remplacée ne peut pas être rouverte, la sauvegarde est restaurée et le serveur reste utilisable.
+func TestImportEchecReouverture(t *testing.T) {
+	dir := t.TempDir()
+	srv, ts := newServer(t, dir)
+	do(t, "PUT", ts.URL+"/api/etat", []byte(etat), w1)
+	ok := sqliteFile(t, `create table malt(id integer primary key,nom text,donnees text)`,
+		`insert into malt(nom,donnees) values('Importé','{"name":"Importé"}')`)
+	saved := renameFile
+	renameFile = func(src, dst string) error {
+		if err := os.WriteFile(dst, []byte("ceci n'est pas une base"), 0o644); err != nil {
+			return err
+		}
+		return os.Remove(src)
+	}
+	defer func() { renameFile = saved }()
+	if err := srv.Import(ok); err == nil {
+		t.Fatal("import accepté avec une base illisible")
+	}
+	_, b := do(t, "GET", ts.URL+"/api/etat", nil, nil)
+	if !strings.Contains(string(b), "Pilsen") {
+		t.Fatalf("base précédente non restaurée : %s", b)
+	}
+}
+
 func TestImport(t *testing.T) {
 	dir := t.TempDir()
 	_, ts := newServer(t, dir)

@@ -478,15 +478,29 @@ func (s *Server) Import(b []byte) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, err := db.Backup(s.db, s.backups, "avant_import"); err != nil {
+	bak, err := db.Backup(s.db, s.backups, "avant_import")
+	if err != nil {
 		return fmt.Errorf("sauvegarde avant import : %w", err)
 	}
 	s.db.Close()
-	renameErr := os.Rename(tmp, s.path)
+	if err := renameFile(tmp, s.path); err != nil {
+		return errors.Join(err, s.reopen())
+	}
+	if err := s.reopen(); err != nil {
+		return errors.Join(err, copyFile(bak, s.path), s.reopen())
+	}
+	return nil
+}
+
+// renameFile : remplaçable par les tests (échec du remplacement de la base).
+var renameFile = os.Rename
+
+// reopen rouvre la base du chemin courant (après une fermeture pendant l'import).
+func (s *Server) reopen() error {
 	d, err := db.Open(s.path)
 	if err != nil {
 		return err
 	}
 	s.db, s.st = d, store.New(d)
-	return renameErr
+	return nil
 }
