@@ -667,14 +667,18 @@ func saveFonts(tx *sql.Tx, fonts []json.RawMessage, src db.Querier) error {
 			return err
 		}
 	}
+	var fl []json.RawMessage
+	if len(fonts) > 0 {
+		if err := json.Unmarshal(fonts[0], &fl); err != nil {
+			return fmt.Errorf("polices : %w", err)
+		}
+	}
 	if _, err := tx.Exec(`DELETE FROM "polices"`); err != nil {
 		return err
 	}
 	if len(fonts) == 0 {
 		return nil
 	}
-	var fl []json.RawMessage
-	_ = json.Unmarshal(fonts[0], &fl)
 	st, err := tx.Prepare(`INSERT OR REPLACE INTO "polices" VALUES(?,?,?,?)`)
 	if err != nil {
 		return err

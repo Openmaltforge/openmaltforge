@@ -308,6 +308,27 @@ func TestPolicesSansContenu(t *testing.T) {
 	}
 }
 
+// Une liste de polices illisible refuse l'état entier : les polices de la base restent en place.
+func TestPolicesIllisibles(t *testing.T) {
+	d := newDB(t)
+	if err := Save(d, []byte(sample)); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Load(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := strings.Replace(string(b), `"fonts":[`, `"fonts":{"n":1},"zz":[`, 1)
+	if err := Save(d, []byte(st)); err == nil {
+		t.Fatal("liste de polices illisible acceptée")
+	}
+	var nb int
+	d.QueryRow(`select count(*) from polices`).Scan(&nb)
+	if nb != 2 {
+		t.Errorf("%d polices après un état refusé, attendu 2", nb)
+	}
+}
+
 // Brassins (6.16.0) : recette figée dans recettes (comme la bibliothèque), relue à l'identique ; supprimée avec le brassin.
 func TestBrassins(t *testing.T) {
 	d := newDB(t)
