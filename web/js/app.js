@@ -4749,7 +4749,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.16.0',
+const VER = '6.17.0',
   MASH = [
     'Palier Saccharification',
     'Palier I',
