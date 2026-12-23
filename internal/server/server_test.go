@@ -2,7 +2,9 @@ package server
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -207,6 +209,35 @@ func sqliteFile(t *testing.T, stmts ...string) []byte {
 	d.Close()
 	b, _ := os.ReadFile(p)
 	return b
+}
+
+// 6.17.1 : base importée impossible à rouvrir → base précédente remise en place, serveur utilisable, message clair.
+func TestImportNonRouvert(t *testing.T) {
+	dir := t.TempDir()
+	_, ts := newServer(t, dir)
+	do(t, "PUT", ts.URL+"/api/etat", []byte(etat), w1)
+	n := 0
+	openDB = func(p string) (*sql.DB, error) {
+		if n++; n == 1 {
+			return nil, errors.New("disque illisible")
+		}
+		return db.Open(p)
+	}
+	defer func() { openDB = db.Open }()
+	imp := map[string]string{"X-OpenMaltForge": "1"}
+	ok := sqliteFile(t, `create table malt(id integer primary key,nom text,donnees text)`,
+		`insert into malt(nom,donnees) values('Importé','{"name":"Importé"}')`)
+	r, b := do(t, "POST", ts.URL+"/api/import", ok, imp)
+	if r.StatusCode != 500 || !strings.Contains(string(b), "la base précédente est conservée") {
+		t.Errorf("import : %d %s", r.StatusCode, b)
+	}
+	r, b = do(t, "GET", ts.URL+"/api/etat", nil, nil)
+	if r.StatusCode != 200 || !strings.Contains(string(b), "Pilsen") || strings.Contains(string(b), "Importé") {
+		t.Errorf("base précédente non rétablie : %d %s", r.StatusCode, b)
+	}
+	if r, b = do(t, "PUT", ts.URL+"/api/etat", []byte(etat), w1); r.StatusCode >= 300 {
+		t.Errorf("enregistrement après import raté : %d %s", r.StatusCode, b)
+	}
 }
 
 func TestImport(t *testing.T) {

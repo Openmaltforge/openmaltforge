@@ -158,7 +158,7 @@ const SM = {
         R.hops.map((h, i) => [
           hh(h.n),
           gN(h.g, 1),
-          h.use,
+          hh(h.use),
           h.t,
           nf(c.ibus[i], 1) + shPb(((+c.ibus[i] || 0) / mx) * 100)
         ]),
@@ -204,10 +204,10 @@ const SM = {
       '',
       'Paliers d’empâtage',
       pdf
-        ? shT(['Palier', tU(), 'Temps'], R.mash.map(r => [r.k, r.t === '' ? '-' : tN(r.t), r.m === '' ? '-' : r.m]), 'num2 mash')
+        ? shT(['Palier', tU(), 'Temps'], R.mash.map(r => [hh(r.k), r.t === '' ? '-' : tN(r.t), r.m === '' ? '-' : r.m]), 'num2 mash')
         : shT(
             ['Palier', tU() + ' prévu', 'Min prévu', tU() + ' réel', 'Min réel'],
-            R.mash.map((r, i) => [r.k, r.t === '' ? '-' : tN(r.t), r.m === '' ? '-' : r.m, shIn('pt' + i), shIn('pm' + i)]),
+            R.mash.map((r, i) => [hh(r.k), r.t === '' ? '-' : tN(r.t), r.m === '' ? '-' : r.m, shIn('pt' + i), shIn('pm' + i)]),
             'num2 mash'
           )
     );

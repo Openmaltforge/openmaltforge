@@ -111,7 +111,9 @@ const EIL = { cl: 'Cl', so4: 'SO4', ca: 'Ca', mg: 'Mg', na: 'Na', hco3: 'HCO3', 
   IONR = [...IONS, 'so4cl'];
 const USES = ['First Wort', 'Ébullition', 'Whirlpool', 'Hopstand', 'Dry hop'];
 let S = {};
-const esc = s => String(s ?? '').replace(/"/g, '&quot;');
+/* 6.17.1 : texte inséré dans du HTML (contenu ou attribut) : tous les caractères spéciaux sont neutralisés */
+const ESCC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' },
+  esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESCC[c]);
 const labM = x => (x.maltier ? `${x.name} (${x.maltier})` : x.name),
   lab = (t, x) => (t === 'malts' ? labM(x) : x.name);
 const find = (t, n) => {
@@ -2237,7 +2239,7 @@ function radar(title, keys, vals, W, H, col) {
     s += `<polygon class="vv" points="${P.map(q => q.join()).join(' ')}" fill="url(#${id})" stroke="${col}" style="filter:drop-shadow(0 0 5px ${col})"/>`;
   P.forEach((q, i) => {
     if (has && (+vals[i] || 0) > 0)
-      s += `<circle cx="${q[0]}" cy="${q[1]}" r="3.2" fill="${col}" stroke="#1b2028" stroke-width="1.5"/><circle class="rpt" cx="${q[0]}" cy="${q[1]}" r="9" fill="transparent" data-t="${esc(hh(title))}" data-a="${esc(hh(HFR[keys[i]] || keys[i].replace(/_/g, ' ')))}" data-v="${rvFmt(Math.min(5, +vals[i] || 0))}"/>`;
+      s += `<circle cx="${q[0]}" cy="${q[1]}" r="3.2" fill="${col}" stroke="#1b2028" stroke-width="1.5"/><circle class="rpt" cx="${q[0]}" cy="${q[1]}" r="9" fill="transparent" data-t="${esc(title)}" data-a="${esc(HFR[keys[i]] || keys[i].replace(/_/g, ' '))}" data-v="${rvFmt(Math.min(5, +vals[i] || 0))}"/>`;
   });
   for (let k = 1; k <= 5; k++) s += `<text class="rn" x="${cx + 4}" y="${cy - (R * k) / 5 + 11}">${k}</text>`;
   return s + `</svg></div>`;
@@ -2270,7 +2272,7 @@ function radarMulti(keys, series, W, H) {
       s += `<polygon points="${P.map(q => q.join()).join(' ')}" fill="${o.col}" fill-opacity=".14" stroke="${o.col}" stroke-width="2"/>`;
       P.forEach(
         (q, i) =>
-          (s += `<circle cx="${q[0]}" cy="${q[1]}" r="3" fill="${o.col}" stroke="#1b2028" stroke-width="1.2"/><circle class="rpt" cx="${q[0]}" cy="${q[1]}" r="9" fill="transparent" data-t="${esc(hh(o.name || ''))}" data-a="${esc(hh(HFR[keys[i]] || keys[i].replace(/_/g, ' ')))}" data-v="${rvFmt(Math.min(5, +o.vals[i] || 0))}"/>`)
+          (s += `<circle cx="${q[0]}" cy="${q[1]}" r="3" fill="${o.col}" stroke="#1b2028" stroke-width="1.2"/><circle class="rpt" cx="${q[0]}" cy="${q[1]}" r="9" fill="transparent" data-t="${esc(o.name || '')}" data-a="${esc(HFR[keys[i]] || keys[i].replace(/_/g, ' '))}" data-v="${rvFmt(Math.min(5, +o.vals[i] || 0))}"/>`)
       );
     });
   for (let k = 1; k <= 5; k++) s += `<text class="rn" x="${cx + 4}" y="${cy - (R * k) / 5 + 11}">${k}</text>`;
@@ -4749,7 +4751,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.17.0',
+const VER = '6.17.1',
   MASH = [
     'Palier Saccharification',
     'Palier I',
@@ -4929,7 +4931,7 @@ function curveSvg(cut) {
       t = `${k[2]} ${k[1]} ${tU()}`,
       x = X(k[0] + k[4]) + (c ? -8 : 4),
       e = !c && x + t.length * 5.6 > W - 2;
-    o += `<text x="${e ? W - r - 2 : x}" y="${c ? Y(k[3]) : Y(k[1]) + (e ? 14 : -7)}"${c || e ? ' text-anchor="end"' : ''} fill="#000">${t}</text>`;
+    o += `<text x="${e ? W - r - 2 : x}" y="${c ? Y(k[3]) : Y(k[1]) + (e ? 14 : -7)}"${c || e ? ' text-anchor="end"' : ''} fill="#000">${hh(t)}</text>`;
   });
   return o + '</svg>';
 }

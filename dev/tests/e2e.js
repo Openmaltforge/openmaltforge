@@ -9226,6 +9226,44 @@ async function scenarioLancement() {
     srv.close ? srv.close() : srv.kill();
   }
 }
+/* 6.17.1 : un nom contenant du HTML (saisi ou importé) reste du texte sur tous les écrans */
+async function scenarioHtml() {
+  console.log('\n■ Noms contenant du HTML');
+  const dir = freshCopy(),
+    srv = await startStatic(dir);
+  try {
+    const page = await newPage(srv.url, { init: FSA });
+    await openDb(page);
+    await page.evaluate(() => {
+      window.__xss = 0;
+      const p = '<img src=x onerror=__xss++>',
+        R = S.kv.recipe;
+      for (const t of ['malts', 'hops', 'yeasts', 'ings', 'conso', 'styles']) S[t][0].name += p;
+      R.name = 'R' + p;
+      R.style = S.styles[0].name;
+      R.malts = [
+        { n: S.malts[0].name, g: 9e6 },
+        { n: 'inconnu' + p, g: 10 }
+      ];
+      R.hops = [{ n: S.hops[0].name, g: 9e6, t: 60, use: 'Ébullition' }];
+      R.yeasts = [{ n: S.yeasts[0].name, g: 9e6 }];
+      ensureMash();
+      R.mash.forEach(r => (r.k += p));
+      upsertRecipe();
+    });
+    const bad = [];
+    for (const k of ['conception', 'biblio', 'malts', 'hops', 'yeasts', 'ings', 'conso', 'styles', 'labels', 'sheet', 'params', 'brassins']) {
+      await page.evaluate(k => show(k), k);
+      await wait(200);
+      if (await page.evaluate(() => __xss || document.querySelectorAll('img[src="x"]').length)) bad.push(k);
+      await page.evaluate(() => (window.__xss = 0));
+    }
+    check('nom avec balise HTML : affiché en texte, jamais exécuté', !bad.length, bad.join(', '));
+    await page.context().close();
+  } finally {
+    srv.close ? srv.close() : srv.kill();
+  }
+}
 (async () => {
   const lint = spawnSync('node', ['--check', path.join(WEB, 'js/app.js')]);
   console.log('■ Syntaxe');
@@ -9241,6 +9279,7 @@ async function scenarioLancement() {
     await scenarioLegacy();
     await scenarioI18n();
     await scenarioLancement();
+    await scenarioHtml();
   } catch (e) {
     fails++;
     console.log('  ERRS:', errs.slice(0, 3).join(' || ').slice(0, 600));

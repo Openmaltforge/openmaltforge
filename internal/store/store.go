@@ -18,6 +18,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -667,14 +668,22 @@ func saveFonts(tx *sql.Tx, fonts []json.RawMessage, src db.Querier) error {
 			return err
 		}
 	}
+	// 6.17.1 : la liste est vérifiée avant de vider la table ; illisible, l'état entier est refusé
+	var fl []json.RawMessage
+	if len(fonts) > 0 {
+		if err := json.Unmarshal(fonts[0], &fl); err != nil {
+			return fmt.Errorf("liste des polices illisible : %w", err)
+		}
+		if fl == nil { // « null »
+			return errors.New("liste des polices illisible")
+		}
+	}
 	if _, err := tx.Exec(`DELETE FROM "polices"`); err != nil {
 		return err
 	}
-	if len(fonts) == 0 {
+	if len(fl) == 0 {
 		return nil
 	}
-	var fl []json.RawMessage
-	_ = json.Unmarshal(fonts[0], &fl)
 	st, err := tx.Prepare(`INSERT OR REPLACE INTO "polices" VALUES(?,?,?,?)`)
 	if err != nil {
 		return err
@@ -686,8 +695,8 @@ func saveFonts(tx *sql.Tx, fonts []json.RawMessage, src db.Querier) error {
 			D any `json:"d"`
 			B any `json:"b"`
 		}
-		if json.Unmarshal(raw, &u) != nil {
-			continue
+		if err := json.Unmarshal(raw, &u); err != nil {
+			return fmt.Errorf("liste des polices illisible : %w", err)
 		}
 		n := nameOf(u.N)
 		if n == "" {

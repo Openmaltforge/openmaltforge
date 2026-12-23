@@ -267,6 +267,43 @@ func TestEcritureDifferentielle(t *testing.T) {
 	}
 }
 
+// 6.17.1 : une liste de polices illisible fait refuser l'état ; les polices de la base restent en place.
+func TestPolicesIllisibles(t *testing.T) {
+	d := newDB(t)
+	if err := Save(d, []byte(sample)); err != nil {
+		t.Fatal(err)
+	}
+	count := func() (n int) {
+		d.QueryRow(`SELECT count(*) FROM polices`).Scan(&n)
+		return
+	}
+	avant := count()
+	for _, v := range []string{`{"n":1}`, `"abc"`, `null`, `[1]`} {
+		var o map[string]any
+		json.Unmarshal([]byte(sample), &o)
+		o["kv"].(map[string]any)["equip"].(map[string]any)["fonts"] = json.RawMessage(v)
+		b, _ := json.Marshal(o)
+		if err := Save(d, b); err == nil {
+			t.Errorf("fonts = %s : état accepté", v)
+		}
+		if n := count(); n != avant || n == 0 {
+			t.Errorf("fonts = %s : %d polices, attendu %d", v, n, avant)
+		}
+	}
+	// une base sans police se relit et se réenregistre
+	b := []byte(`{"kv":{"equip":{"fonts":[]},"recipe":{}}}`)
+	if err := Save(d, b); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Load(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(d, b); err != nil {
+		t.Errorf("base sans police : %v", err)
+	}
+}
+
 // 6.14.30 : l'état renvoyé par l'interface ne cite les polices que par leur nom ; leur contenu reste en base,
 // une police nouvelle arrive avec ses données, une police absente de la liste est supprimée.
 func TestPolicesSansContenu(t *testing.T) {
