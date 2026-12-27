@@ -187,6 +187,7 @@ const EXPECT = [
   'brassins',
   'consommables',
   'eaux',
+  'equipements',
   'houblon',
   'html',
   'ingredients',
@@ -278,14 +279,25 @@ async function scenarioApp(label) {
       })
     );
     check(
+      'import : « Honey Malt » est un malt, le miel reste un ingrédient (6.17.15)',
+      await page.evaluate(
+        () =>
+          !pdNotMalt('Honey Malt') &&
+          !pdNotMalt('Gambrinus Honey Malt', 'Adjunct') &&
+          ['Honey', 'Miel', 'Wildflower honey', 'Lactose', 'Brown sugar'].every(n => pdNotMalt(n))
+      )
+    );
+    check(
       'catalogue malts ajouté (sans doublon, valeurs complètes)',
       await page.evaluate(() => {
         const nw = CAT.malts.split('\n').map(l => l.split('|')[0]);
         const m = S.malts.filter(x => nw.includes(x.name));
         return (
-          nw.length >= 90 &&
+          nw.length >= 863 &&
           m.length === nw.length &&
-          m.every(x => x.ebc > 0 && x.potentiel > 0 && x.maltier) &&
+          /* 6.17.7 : une valeur non publiée reste vide (jamais 0) */
+          m.every(x => (x.ebc > 0 || x.ebc === '') && (x.potentiel > 0 || x.potentiel === '') && x.maltier) &&
+          m.filter(x => x.potentiel === '').length === 35 &&
           new Set(S.malts.map(x => x.name.toLowerCase())).size === S.malts.length
         );
       })
@@ -296,10 +308,17 @@ async function scenarioApp(label) {
         const nw = CAT.yeasts.split('\n').map(l => l.split('|')[0]);
         const m = S.yeasts.filter(x => nw.includes(x.name));
         return (
-          nw.length >= 250 &&
+          nw.length >= 970 &&
           m.length === nw.length &&
+          /* 6.19.5 : plus aucune case vide ; atténuation minimale à 0 pour les seules bactéries lactiques */
           m.every(
-            y => y.att_min > 0 && y.att_max >= y.att_min && y.floc_max >= y.floc_min && y.t_max >= y.t_min && y.labo
+            y =>
+              LEVF.every(k => typeof y[k] === 'number') &&
+              (y.att_min > 0 || levBact(y)) &&
+              y.att_max >= y.att_min &&
+              y.floc_max >= y.floc_min &&
+              y.t_max >= y.t_min &&
+              y.labo
           ) &&
           new Set(S.yeasts.map(x => x.name.toLowerCase())).size === S.yeasts.length
         );
@@ -1178,11 +1197,11 @@ async function scenarioApp(label) {
     });
     await wait(100);
     check(
-      'Paramètres de brassage (6.9.0) : une seule liste — fermenteur maxi, perte fond de fermenteur, occupation, rétention, potentiel, absorption des drêches (6.10.0) ; section Calculs (4 champs) ; plus de « ✔ … L en bouteilles »',
+      'Paramètres de brassage (6.9.0) : une seule liste — fermenteur maxi, occupation, potentiel (6.18.4 : pertes et rétention dans Équipement ; 6.19.2 : plus d’absorption des drêches) ; section Calculs (4 champs) ; plus de « ✔ … L en bouteilles »',
       await page.evaluate(() => {
         const ks = [...document.querySelectorAll('.wgrid2 .wi')].map(x => x.dataset.w || x.dataset.e).join();
         return (
-          ks === 'fmax,pferm,occ,ret,pot,abs' /* 6.10.0 : absorption des drêches */ &&
+          ks === 'fmax,occ,pot' /* 6.19.2 : plus d'absorption des drêches (= rétention des grains de l'équipement) */ &&
           !document.querySelector('.wgrid2 .wt th') &&
           document.querySelector('.wi[data-w="pot"]').readOnly &&
           !document.querySelector('#calcp') /* 6.16.10 : Calculs dans son propre écran */ &&
@@ -1191,14 +1210,14 @@ async function scenarioApp(label) {
         ) || ks;
       }) === true
     );
-    await page.fill('.wi[data-w="ret"]', '0.9');
+    await page.fill('.wi[data-w="occ"]', '0.9');
     await wait(150);
     check(
       'modification d’une valeur : recalcul immédiat et sauvegarde',
-      await page.evaluate(() => S.kv.equip.w.ret === 0.9)
+      await page.evaluate(() => S.kv.equip.w.occ === 0.9)
     );
     await page.evaluate(() => {
-      delete S.kv.equip.w.ret;
+      delete S.kv.equip.w.occ;
       S.kv.equip.vol = 33;
       updWater();
     });
@@ -1360,15 +1379,13 @@ async function scenarioApp(label) {
       )
     );
     check(
-      'Paramètres › Équipement & process : sous-section « Valeurs par défaut » (chauffe, DI, IBU, ratio par défaut) — 6.10.0 : plus d’ébullition, T° initiale dans le Process, absorption dans les paramètres de brassage',
+      'Paramètres › « Valeurs par défaut » (chauffe, DI, IBU ; 6.18.4 : équipement et ratio par défaut dans l’écran Équipement) — 6.10.0 : plus d’ébullition, T° initiale dans le Process, absorption dans les paramètres de brassage',
       await page.evaluate(() => {
         const p = document.querySelector('.panel.full'),
-          top = [...p.querySelector('.eq').querySelectorAll('[data-e], [data-w]')].map(i => i.dataset.e || i.dataset.w),
           def = [...p.querySelectorAll('#eqdef [data-e]')].map(i => i.dataset.e);
         return (
-          /Valeurs par défaut/.test(p.querySelector('h4.eqsub').textContent) &&
-          top.join() === 'name,cmax,eff,mort,evap' &&
-          def.join() === 'chauffe,ogT,ibuT,ratioD' &&
+          /Valeurs par défaut/.test(p.querySelector('h3').textContent) &&
+          def.join() === 'chauffe,ogT,ibuT' &&
           !p.querySelector('[data-e="boilD"]') &&
           !!document.querySelector('.wt input.t0in[data-e="t0"]') &&
           document.querySelector('.wt input.t0in').closest('tr') === document.querySelector('.wt input.t0in').closest('table').querySelector('tr:last-child') &&
@@ -1735,7 +1752,7 @@ async function scenarioApp(label) {
         };
       });
       check(
-        'Beer.xml : 5 fichiers importés (5 recettes), bouton « Import beer.xml » dans l’en-tête, colonne Brasseur, aucune pastille « Beer.xml »',
+        'Beer.xml : 5 fichiers importés (5 recettes), bouton « Import » dans l’en-tête, colonne Brasseur, aucune pastille « Beer.xml »',
         bx.n === 5 && bx.tot === n0 + 5 && bx.btn === 1 && bx.hdr[1] === 'Brasseur' && bx.tags === 0,
         JSON.stringify(bx)
       );
@@ -1770,7 +1787,7 @@ async function scenarioApp(label) {
           m: S.malts.length,
           h: S.hops.length,
           y: S.yeasts.length,
-          btn: !!document.querySelector('label.btn #pdfimp') && !document.querySelector('#bfimp')
+          btn: !!document.querySelector('label.btn #bximp') && !document.querySelector('#pdfimp')
         }));
         const PD = ['hefeweizen_brewfather', 'apocalyptic_brewfather', 'bsx_1618718501', 'bsx_316930045'].map(f =>
           path.join(ROOT, 'dev', 'tests', 'pdf', f + '.pdf')
@@ -1778,7 +1795,7 @@ async function scenarioApp(label) {
         await page.evaluate(() => {
           window.__bcClear = true;
         });
-        await page.setInputFiles('#pdfimp', PD);
+        await page.setInputFiles('#bximp', PD);
         await wait(2500);
         const pr = await page.evaluate(() => {
           const g = n =>
@@ -1848,11 +1865,11 @@ async function scenarioApp(label) {
           o.tags = document.querySelectorAll('.bxtag').length;
           return o;
         });
-        await page.setInputFiles('#pdfimp', PD.slice(0, 2));
+        await page.setInputFiles('#bximp', PD.slice(0, 2));
         await wait(1500);
         const n2 = await page.evaluate(() => S.biblio.length);
         check(
-          'Import PDF : bouton « Import PDF » (plus d’import Brewfather), 4 PDF (2 Brewfather + 2 BeerSmith) → 4 recettes en lecture seule, réimport = remplacement sans doublon',
+          'Import PDF : bouton « Import » unique, 4 PDF (2 Brewfather + 2 BeerSmith) → 4 recettes en lecture seule, réimport = remplacement sans doublon',
           n0.btn &&
             pr.n === n0.b + 4 &&
             n2 === pr.n &&
@@ -1910,7 +1927,7 @@ async function scenarioApp(label) {
           await page.evaluate(() => {
             window.__bcManual = true;
           });
-          await page.setInputFiles('#pdfimp', [path.join(ROOT, 'dev', 'tests', 'pdf', 'bsx_316930045.pdf')]);
+          await page.setInputFiles('#bximp', [path.join(ROOT, 'dev', 'tests', 'pdf', 'bsx_316930045.pdf')]);
           await page.waitForSelector('.bcmap', { timeout: 8000 });
           const mp = await page.evaluate(async () => {
             const w = ms => new Promise(r => setTimeout(r, ms)),
@@ -2367,7 +2384,19 @@ check(
             await w(100);
             d.stock = 0;
             const i = S.malts.indexOf(d);
-            const rowBtn = () => document.querySelector('button[data-cartd="malts"][data-i="' + i + '"]');
+            /* 6.17.17 : seule la page affichée est dans l'écran : aller à la page de la ligne */
+            const goRow = (t, k) => {
+              /* 6.19.3 : les lignes en stock passent devant : chercher la page qui montre la ligne */
+              for (let p = 0; p < Math.ceil(S[t].length / PGSZ); p++) {
+                PG[t] = p;
+                fltApply(t);
+                if (document.querySelector('tr[data-ri="' + k + '"]')) return;
+              }
+            };
+            const rowBtn = () => {
+              goRow('malts', i);
+              return document.querySelector('button[data-cartd="malts"][data-i="' + i + '"]');
+            };
             const need = R.malts[0].g / 1000;
             S.kv.equip.courses = [];
             dbScreen('malts');
@@ -2392,7 +2421,10 @@ check(
             await w(100);
             const ev = S.eaux.findIndex(x => /min[ée]ral/i.test(x.type)),
               ev2 = S.eaux.findIndex(x => !/min[ée]ral/i.test(x.type)),
-              eb = i2 => document.querySelector('button[data-cartd="eaux"][data-i="' + i2 + '"]');
+              eb = i2 => {
+                goRow('eaux', i2);
+                return document.querySelector('button[data-cartd="eaux"][data-i="' + i2 + '"]');
+              };
             o.eaux = ev >= 0 && ev2 >= 0 && !!eb(ev) && !eb(ev).hidden && !!eb(ev2) && eb(ev2).hidden;
             o.align = (() => { const x = ['data-dup','data-cartd','data-dr'].map(a => [...document.querySelectorAll('tr[data-ri] button[' + a + ']')].filter(b => b.offsetParent && b.closest('tr').style.display !== 'none' || b.getBoundingClientRect().width > 0).map(b => Math.round(b.getBoundingClientRect().left))); return x.every(c => c.length > 1 && new Set(c).size === 1); })();
             S.kv.equip.courses = [];
@@ -2655,7 +2687,9 @@ check(
               sc = document.querySelector('.scr'),
               rb = document.querySelector('#rblock'),
               n0 = S.malts.length,
-              tr0 = document.querySelectorAll('tr[data-ri]').length;
+              rows = () => document.querySelectorAll('tr[data-ri]').length,
+              /* 6.17.17 : seules les lignes de la page affichée sont dans l'écran */
+              page1 = () => Math.min(PGSZ, S.malts.length);
             sc.__k = 1;
             rb.__k = 1;
             document.querySelector('#add').click();
@@ -2667,14 +2701,14 @@ check(
               rb.__k === 1;
             o.add =
               S.malts.length === n0 + 1 &&
-              document.querySelectorAll('tr[data-ri]').length === tr0 + 1 &&
+              rows() === page1() &&
               document.querySelector('tr[data-ri="0"] input[data-c="name"]').value === 'Nouveau';
             o.cnt = document.querySelector('.panel h3').textContent.includes('(' + (n0 + 1) + ')');
             document.querySelector('[data-dup="0"]').click();
             await w(100);
             o.dup =
               S.malts.length === n0 + 2 &&
-              document.querySelectorAll('tr[data-ri]').length === tr0 + 2 &&
+              rows() === page1() &&
               document.querySelector('.scr') === sc;
             document.querySelector('[data-dr="0"]').click();
             await w(50);
@@ -2682,7 +2716,7 @@ check(
             await w(100);
             o.del =
               S.malts.length === n0 &&
-              document.querySelectorAll('tr[data-ri]').length === tr0 &&
+              rows() === page1() &&
               document.querySelector('.scr') === sc &&
               document.querySelector('.panel h3').textContent.includes('(' + n0 + ')');
             document.querySelector('[data-ed="1"]').click();
@@ -2706,8 +2740,11 @@ check(
             o.own =
               S.biblio.filter(b => !b.imp).every(b => !bxUnres(b.recipe).length) ===
               !document.querySelector('table.lib tr:not(.flt):not(.hd):not(:has([data-brel])) .none');
-            const H = S.biblio.find(b => b.name === 'Hefeweizen'),
-              before = bxUnres(H.recipe).map(x => x.n);
+            const H = S.biblio.find(b => b.name === 'Hefeweizen');
+            /* 6.17.17 : nom inventé (les malts du fichier sont tous au catalogue depuis la 6.17.13) */
+            H.recipe.malts[0].n = 'Gladfield Essaizz Malt';
+            biblio();
+            const before = bxUnres(H.recipe).map(x => x.n);
             const um = bxUnres(H.recipe).find(x => x.t === 'malts');
             o.had = !!um;
             o.b = before;
@@ -2812,7 +2849,11 @@ check(
             o.cards = [...document.querySelectorAll('.bcard')].every(c => c.querySelector('[data-bexp]') && c.querySelector('[data-bmail]'));
             /* 6.16.3 : BeerJSON 1.0 */
             const bj = JSON.parse(bxJson(b)).beerjson;
-            o.json = bj.version === 1 && bj.recipes[0].name === b.name && bj.recipes[0].ingredients.fermentable_additions.length === b.recipe.malts.length;
+            o.json = (() => {
+              const d = new DOMParser().parseFromString(bjXml({ beerjson: bj }), 'text/xml'),
+                q = s => [...d.querySelectorAll(s)].map(e => e.textContent).join();
+              return q('FERMENTABLE > AMOUNT') === b.recipe.malts.map(m => m.g / 1000).join() && q('RECIPE > NAME') === b.name;
+            })() && bj.version === 1 && bj.recipes[0].name === b.name && bj.recipes[0].ingredients.fermentable_additions.length === b.recipe.malts.length;
             document.getElementById('bview').click();
             await new Promise(r => setTimeout(r, 150));
             return o;
@@ -2822,9 +2863,11 @@ check(
             Object.values(px).every(Boolean),
             JSON.stringify(px)
           );
+          await page.evaluate(() => (window.__bcManual = true)); /* sinon le robot du banc peut valider la fenêtre avant le test */
           await page.click('table.lib [data-bexp]');
           await page.check('.bxfmt input[value="xml"]');
           const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => document.querySelector('.bcdlg .ok').click())]);
+          await page.evaluate(() => (window.__bcManual = false));
           check('bibliothèque : Export, format beer.xml → téléchargement <nom>.xml (6.12.0, 6.16.3)', /\.xml$/.test(dl.suggestedFilename()), dl.suggestedFilename());
         }
         {
@@ -2996,7 +3039,7 @@ check(
             await w(300);
             const d = document.querySelector('.bcdlg'),
               inp = d.querySelector('.bcin');
-            o.list = inp.getAttribute('list') === 'bcin-list';
+            o.list = (inp.getAttribute('list') || inp.dataset.lst) === 'bcin-list';
             o.opts = [...d.querySelectorAll('#bcin-list option')].map(x => x.value);
             inp.value = 'Nouvel Brasseur';
             d.querySelector('.ok').click();
@@ -3097,7 +3140,7 @@ check(
           );
         }
         {
-          /* 6.10.4 : style de la Conception = liste déroulante + autocomplétion (3 lettres min., 15 au plus) */
+          /* 6.10.4 : style de la Conception = liste déroulante + autocomplétion (3 lettres min.) */
           const st = { ok: false };
           st.orig = await page.evaluate(async () => {
             show('conception');
@@ -3126,7 +3169,7 @@ check(
             await page.waitForTimeout(50);
             const f = await box();
             st.n3 = f.length;
-            st.filt = f.length > 0 && f.length <= 15 && f.every(x => nm(x).includes('ipa'));
+            st.filt = f.length > 0 && f.length === (await page.evaluate(() => S.styles.map(x => x.name))).filter(x => nm(x).includes('ipa')).length && f.every(x => nm(x).includes('ipa'));
             await page.keyboard.press('ArrowDown');
             const pick = await page.evaluate(() => (document.querySelector('.fdd .fdo.on') || {}).textContent);
             await page.keyboard.press('Enter');
@@ -3175,7 +3218,7 @@ check(
             await new Promise(r => setTimeout(r, 100));
           }, st.orig);
           check(
-            'Conception › Style : liste déroulante (tous les styles) + autocomplétion à partir de 3 lettres (15 au plus), flèches / Entrée / clic, saisie inconnue = style rétabli',
+            'Conception › Style : liste déroulante (tous les styles) + autocomplétion à partir de 3 lettres, flèches / Entrée / clic, saisie inconnue = style rétabli',
             st.ok,
             JSON.stringify(st)
           );
@@ -3294,7 +3337,7 @@ check(
           const fz = await page.evaluate(async () => {
             const o = {},
               add = [
-                ['malts', { name: 'Gladfield Munich', maltier: 'Gladfield', ebc: 15, potentiel: 300 }],
+                ['malts', { name: 'Gladfield Munichzz', maltier: 'Gladfield', ebc: 15, potentiel: 300 }],
                 ['malts', { name: 'Flaked Oats ZZ', maltier: 'X', ebc: 2, potentiel: 250 }],
                 ['malts', { name: 'Lactose ZZ', maltier: '', ebc: 0, potentiel: 380 }],
                 ['hops', { name: 'Hallertau Mittelfrüh ZZ', alpha_min: 3, alpha_max: 5 }],
@@ -3307,7 +3350,7 @@ check(
               ];
             const R = {
               malts: [
-                { n: 'Gladfield Munich Malt', g: 1000 },
+                { n: 'Gladfield Munichzz Malt', g: 1000 },
                 { n: 'Oats, Flaked ZZ', g: 500 },
                 { n: 'Milk Sugar (Lactose ZZ)', g: 100 }
               ],
@@ -3365,11 +3408,11 @@ check(
                 (!/malts/.test(cs) || /name;maltier;ebc;potentiel;ppg;b46;cereale/.test(t)) &&
                 (!/hops/.test(cs) || /name;alpha_min;alpha_max;citrus/.test(t)) &&
                 (!/yeasts/.test(cs) || /name;labo;att_min;att_max/.test(t)),
-              names: (S.kv.equip.arech || []).every(x => t.includes('- ' + x.n)),
+              names: arList().every(x => t.includes('- ' + x.n)),
               fmt: /UTF-8/.test(t) && /point-virgule/.test(t) && /CSV/.test(t),
               /* 6.11.0 : CSV copiables depuis un bloc de texte brut (plus de fichier téléchargeable ni de bloc de code) */
               brut:
-                t.includes('RÈGLES COMMUNES POUR LES CSV :\n- Un fichier CSV par catégorie ci-dessus, nommé comme indiqué, copiable à partir d’un bloc de texte brut.\n') &&
+                t.includes('RÈGLES COMMUNES POUR LES CSV :\n- Un fichier CSV par catégorie ci-dessous, nommé comme indiqué, copiable à partir d’un bloc de texte brut.\n') &&
                 !/téléchargeable|bloc de code/.test(t),
               len: t.length
             };
@@ -3402,7 +3445,14 @@ check(
             S.kv.equip.arech = [];
             show('params');
             await w(250);
-            o.gone = !document.querySelector('#arpanel');
+            /* 6.17.2 : section toujours visible, ajout d'un ingrédient par l'utilisateur */
+            o.gone = !!document.querySelector('#arpanel') && !document.querySelector('#arprompt');
+            document.querySelector('#artype').value = 'hops';
+            document.querySelector('#arname').value = 'Houblon Demandé ZZ';
+            document.querySelector('#aradd').click();
+            await w(250);
+            o.gone = o.gone && /houblons_nouveaux\.csv/.test(document.querySelector('#arprompt').value) && document.querySelector('#arprompt').value.includes('- Houblon Demandé ZZ');
+            S.kv.equip.arech = [];
             show('biblio');
             await w(150);
             return o;
@@ -3541,7 +3591,7 @@ check(
               el.value = '18B';
               el.dispatchEvent(new Event('input', { bubbles: true }));
               await w(50);
-              o.styAc = document.querySelectorAll('.fdd .fdo').length >= 1 && document.querySelectorAll('.fdd .fdo').length <= 15 && !(FLT.biblio || {}).style;
+              o.styAc = document.querySelectorAll('.fdd .fdo').length >= 1 && !(FLT.biblio || {}).style;
               el.blur();
               await w(150);
             }
@@ -3625,13 +3675,13 @@ check(
             return o;
           });
           check(
-            'import beer.xml : brasseur absent → boîte de dialogue (saisie insérée dans la recette ; « Passer » = laissé vide) ; boutons « Import beer.xml » / « Import Brewfather » ; vue cartes sombre en thème sombre, claire en thème clair',
+            'import beer.xml : brasseur absent → boîte de dialogue (saisie insérée dans la recette ; « Passer » = laissé vide) ; un seul bouton « Import » (6.17.16) ; vue cartes sombre en thème sombre, claire en thème clair',
             bw.dlg &&
               bw.ok === 1 &&
               bw.br === 'Jean Dupont' &&
               bw.rbr === 'Jean Dupont' &&
               bw.skip &&
-              bw.bt.join('|') === 'Import beer.xml|Import PDF' &&
+              bw.bt.join('|') === 'Import' &&
               bw.dark[0] !== bw.light[0] &&
               /^rgb\((2\d|3\d|4\d),/.test(bw.dark[0]) &&
               bw.light[0] === 'rgb(245, 245, 245)' &&
@@ -3858,7 +3908,7 @@ check(
               svg: cs.every(c => c.querySelector('.bglass svg')),
               nums: cs[0].querySelectorAll('.bnum div').length,
               view: S.kv.equip.bview,
-              list: getComputedStyle(document.querySelector('table.lib').parentNode).display,
+              list: !document.querySelector('table.lib') /* 6.17.16 : tableau non construit en vue cartes */,
               own: S.biblio.filter(b => !b.imp).every(b => b.brasseur !== undefined),
               dis: !!document.querySelector('.bcard .bglass')
             };
@@ -3893,7 +3943,7 @@ check(
         );
         check(
           'bibliothèque : bouton « Vue cartes » → une carte par recette (verre coloré, nom, style, brasseur, DI/DF/IBU/Alcool), liste masquée ; (6.14.7) clic sur une carte = fiche de la recette, ✎ = ouvre dans la conception, plus d’œil, champs en lecture seule',
-          cv.n === cv.tot && cv.svg && cv.nums === 4 && cv.view === 'cards' && cv.list === 'none' && cv.open && cv.fiche && cv.noeye && cv.ro && cv.pen,
+          cv.n === cv.tot && cv.svg && cv.nums === 4 && cv.view === 'cards' && cv.list && cv.open && cv.fiche && cv.noeye && cv.ro && cv.pen,
           JSON.stringify(cv)
         );
         await nav(page, 'biblio');
@@ -4214,22 +4264,28 @@ check(
         const E = S.kv.equip,
           sv = { r: E.ratio, d: E.ratioD, vol: E.vol, R: S.kv.recipe },
           out = {};
-        show('params');
+        /* 6.18.4 : colonne « ratio d’empâtage » de l'équipement actif */
+        const q = eqCur(),
+          q0 = q.ratio;
+        show('equips');
+        FLT.equips = { name: q.name };
+        fltApply('equips');
         await new Promise(r => setTimeout(r, 100));
-        const inp = document.querySelector('.eq [data-e="ratioD"]'),
-          prev = document.querySelector('.eq [data-e="ibuT"]');
-        out.has = !!inp && /par défaut/.test(inp.closest('label').textContent);
-        out.next = !!prev && prev.closest('label').nextElementSibling === inp.closest('label');
+        const inp = document.querySelector('tr.eqon input[data-c="ratio"]');
+        out.has = !!inp;
+        out.next = document.querySelector('#eqact').textContent.includes(q.name);
         inp.value = '2.7';
         inp.dispatchEvent(new Event('input', { bubbles: true }));
-        out.indep = E.ratioD === 2.7 && E.ratio === sv.r;
+        out.indep = E.ratioD === 2.7 && E.ratio === 2.7; /* 6.19.4 : la recette en cours prend le ratio de l'équipement */
         show('conception');
         await new Promise(r => setTimeout(r, 100));
-        out.keep = +document.querySelector('#ratioro').value === sv.r;
+        out.keep = +document.querySelector('#ratioro').value === 2.7;
         document.querySelector('#newrec').click();
         await new Promise(r => setTimeout(r, 200));
         out.nw = E.ratio === 2.7 && +document.querySelector('#ratioro').value === 2.7;
         E.ratio = sv.r;
+        q.ratio = q0;
+        FLT.equips = {};
         E.ratioD = sv.d;
         E.vol = sv.vol;
         S.kv.recipe = sv.R;
@@ -4237,7 +4293,7 @@ check(
         return out;
       });
       check(
-        'Paramètres : « Ratio d’empâtage par défaut » après IBU cible, indépendant de la conception, appliqué à « nouvelle recette »',
+        'Équipement : ratio d’empâtage de l’équipement actif repris par la recette en cours (6.19.4) et par « nouvelle recette »',
         o.has && o.next && o.indep && o.keep && o.nw,
         JSON.stringify(o)
       );
@@ -5599,12 +5655,13 @@ check(
       document.activeElement.blur();
     });
     await nav(page, 'malts');
-    const n0 = await page.evaluate(() => document.querySelectorAll('tr[data-ri]').length);
+    const n0 = await page.evaluate(() => S.malts.length);
     await page.fill('input.fi[data-fc="name"]', (await page.evaluate(() => S.malts[0].name)).slice(0, 4));
     await wait(100);
     const f1 = await page.evaluate(() => ({
       vis: [...document.querySelectorAll('tr[data-ri]')].filter(r => r.style.display !== 'none').length,
-      all: document.querySelectorAll('tr[data-ri]').length,
+      all: S.malts.length,
+      dom: document.querySelectorAll('tr[data-ri]').length,
       dl: document.querySelector('#fl-malts-name').children.length
     }));
     await page.fill('input.fi[data-fc="ebc"]', '99999');
@@ -6131,7 +6188,8 @@ check(
     await wait(250);
     const fr = await page.evaluate(() => ({
       vis: [...document.querySelectorAll('tr[data-ri]')].filter(r => r.style.display !== 'none').length,
-      all: document.querySelectorAll('tr[data-ri]').length,
+      all: S.malts.length,
+      dom: document.querySelectorAll('tr[data-ri]').length,
       f: [...document.querySelectorAll('input.fi')].every(x => x.value === ''),
       asc: S.malts.every(
         (m, i, a) =>
@@ -6140,7 +6198,7 @@ check(
     }));
     check(
       'gomme : supprime tous les filtres et rétablit le tri par nom croissant',
-      fv < fr.all && fr.vis === Math.min(fr.all, 15) && fr.f && fr.asc,
+      fv < fr.all && fr.vis === Math.min(fr.all, 15) && fr.dom === fr.vis && fr.f && fr.asc,
       JSON.stringify([fv, fr])
     );
     await nav(page, 'params');
@@ -7357,7 +7415,7 @@ check(
         Object.values(i18nDict()).forEach(v => v[0] && EN.add(v[0]));
         E.arech = [{ t: 'malts', n: 'Malt Mystère', r: ['Recette X'] }];
         const data = new Set();
-        ['malts', 'hops', 'yeasts', 'eaux', 'ings', 'conso', 'biblio', 'styles'].forEach(t => (S[t] || []).forEach(x => ['name', 'maltier', 'labo', 'type', 'usage', 'unite'].forEach(c => x[c] && data.add(String(x[c]).trim()))));
+        ['malts', 'hops', 'yeasts', 'eaux', 'ings', 'conso', 'equips', 'biblio', 'styles'].forEach(t => (S[t] || []).forEach(x => ['name', 'maltier', 'labo', 'type', 'usage', 'unite'].forEach(c => x[c] && data.add(String(x[c]).trim()))));
         ['Malt Mystère', 'Recette X'].forEach(x => data.add(x));
         (S.malts || []).forEach(m => m.maltier && data.add(m.name + ' (' + m.maltier + ')'));
         (S.yeasts || []).forEach(m => m.labo && data.add(m.name + ' (' + m.labo + ')'));
@@ -7367,7 +7425,7 @@ check(
         const miss = [];
         setLang('en');
         /* écrans, puis états particuliers : vue cartes, fiche de recette, chaque format d'étiquette, feuille de brassage */
-        const steps = ['conception', 'biblio', 'malts', 'hops', 'yeasts', 'eaux', 'ings', 'conso', 'labels', 'sheet', 'params', 'calcs', 'brassins'].map(k => [k, () => show(k)]);
+        const steps = ['conception', 'biblio', 'malts', 'hops', 'yeasts', 'eaux', 'ings', 'conso', 'equips', 'labels', 'sheet', 'params', 'calcs', 'brassins'].map(k => [k, () => show(k)]);
         /* 6.16.0 : fiche du brassin et son déroulé ; écrans des outils */
         const nb = brList().length;
         steps.unshift(['brassin', () => (show('conception'), document.querySelector('#brew').click())]);
@@ -7766,7 +7824,7 @@ async function scenarioServeur() {
       const db = await sqlOpen(f);
       const v = db.exec('pragma user_version')[0].values[0][0];
       db.close();
-      check('numéro de structure de la base (PRAGMA user_version) = 4', v === 4, v);
+      check('numéro de structure de la base (PRAGMA user_version) = 5', v === 5, v);
     }
     {
       const r = await page.evaluate(async () => {
@@ -7776,7 +7834,7 @@ async function scenarioServeur() {
       });
       check(
         'API info : nom, chemin, structure et version',
-        r.g.nom === 'openmaltforge.sqlite' && r.g.structure === 4 && r.g.version === VER_APP && r.g.chemin.endsWith('openmaltforge.sqlite'),
+        r.g.nom === 'openmaltforge.sqlite' && r.g.structure === 5 && r.g.version === VER_APP && r.g.chemin.endsWith('openmaltforge.sqlite'),
         JSON.stringify(r.g)
       );
       check('écriture refusée sans l’en-tête X-OpenMaltForge', r.sans === 403, r.sans);
@@ -8095,18 +8153,15 @@ async function scenarioI18n() {
       );
     }
     check(
-      'Paramètres : tableaux Process en lecture seule tant que le crayon ✎ (au bout de chaque ligne) n’est pas cliqué, flèches blanches, coefficients sous Process, polices en police standard',
+      'Paramètres : tableaux Process en lecture seule tant que le crayon ✎ (au bout de chaque ligne) n’est pas cliqué, flèches blanches, Process en haut de la première colonne (empilement 6.19.6), polices en police standard',
       await page.evaluate(() => {
         const t = [...document.querySelectorAll('.ptab input')];
-        const pr = document.querySelector('.ptab').closest('.panel').getBoundingClientRect().bottom,
-          cf = [...document.querySelectorAll('h3')]
-            .find(h => /Coefficients/.test(h.textContent))
-            .getBoundingClientRect().top;
+        const pr = document.querySelector('.ptab').closest('.panel');
         return (
           t.every(i => i.readOnly) &&
           document.querySelectorAll('.ptab [data-ped]').length === document.querySelectorAll('.ptab tr[data-prow], .ptab tr.phr').length &&
           getComputedStyle(document.querySelector('[data-pm]')).color === 'rgb(255, 255, 255)' &&
-          cf >= pr - 1 &&
+          pr === document.querySelector('#main .col2').firstElementChild &&
           !/LU /.test(getComputedStyle(document.querySelector('#ftb td')).fontFamily)
         );
       })
@@ -9259,6 +9314,38 @@ async function scenarioHtml() {
       await page.evaluate(() => (window.__xss = 0));
     }
     check('nom avec balise HTML : affiché en texte, jamais exécuté', !bad.length, bad.join(', '));
+    /* 6.17.9 : table de correspondance des ingrédients (5 langues) */
+    const tr = await page.evaluate(() => {
+      const o = [];
+      INGT.forEach((l, i) =>
+        l
+          .join('|')
+          .split('|')
+          .filter(Boolean)
+          .forEach(n => {
+            const c = INGT_IDX.get(ingKey(n));
+            if (!c || c[0] !== i) o.push('table : ' + n);
+          })
+      );
+      S.ings = ['Chlorure de calcium', 'Sulfate de magnésium (Epsom)', 'Acide lactique 80 %', 'Lactose', 'Lactose Bio', 'Miel', 'Cannelle'].map(name => ({ name }));
+      const T = {
+        'Calcium Chloride (CaCl2)': 'Chlorure de calcium',
+        'Epsom Salt': 'Sulfate de magnésium (Epsom)',
+        'Lactic Acid': 'Acide lactique 80 %',
+        'Milk Sugar (Lactose)': 'Lactose',
+        'Cloruro de calcio': 'Chlorure de calcium',
+        'Solfato di magnesio': 'Sulfate de magnésium (Epsom)',
+        'Açúcar do leite': 'Lactose',
+        'Cinnamon sticks (keg)': 'Cannelle (keg)',
+        'Milk Sugar (Lactose Bio)': 'Lactose Bio',
+        'Honey Malt': null,
+        'Cinnamon Tincture': null,
+        'Citric Acid': null
+      };
+      for (const n in T) if (ingLink(n) !== T[n]) o.push(n + ' → ' + ingLink(n));
+      return o;
+    });
+    check('import : ingrédients divers reconnus dans les 5 langues, sans faux rapprochement', !tr.length, tr.join(', '));
     await page.context().close();
   } finally {
     srv.close ? srv.close() : srv.kill();

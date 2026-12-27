@@ -47,12 +47,15 @@ const COLS = {
   ],
   eaux: ['name', 'type', 'cl', 'so4', 'ca', 'mg', 'na', 'hco3', 'prix_l', 'stock'],
   ings: ['name', 'type', 'dose_g_L', 'usage', 'potentiel', 'fermentescible', 'prix_g', 'stock'],
-  conso: ['name', 'unite', 'prix', 'stock']
+  conso: ['name', 'unite', 'prix', 'stock'],
+  /* 6.18.4 : équipements (pertes, volumes, rendement) ; la ligne « actif » alimente les calculs (eqApply) */
+  equips: ['name', 'fabricant', 'vol', 'eff', 'cmax', 'mort', 'pcuve', 'evap', 'trub', 'pferm', 'ret', 'ratio']
 };
 /* colonnes de base (sans « stock », absent des fichiers de référence et des CSV d'exemple) */
 const CB = t => COLS[t].filter(c => c !== 'stock');
 /* 6.15.32 : colonnes des ingrédients vides par défaut (potentiel vide = pas un sucre ; fermentescible vide = 100 %) */
-const BLANK = ['potentiel', 'fermentescible'];
+const BLANK = ['potentiel', 'fermentescible'],
+  isBlank = (t, c) => t === 'equips' || (t === 'ings' && BLANK.includes(c));
 /* colonnes des lignes de référence (données de départ) : sans les colonnes BLANK, absentes de ces lignes */
 const SCB = t => CB(t).filter(c => t !== 'ings' || !BLANK.includes(c));
 /* unité du stock (le stock d'une recette est déduit dans cette unité) */
@@ -64,12 +67,28 @@ const TITLES = {
     styles: 'Styles BJCP 2021',
     ings: 'Ingrédients',
     conso: 'Consommables',
-    eaux: 'Eaux'
+    eaux: 'Eaux',
+    equips: 'Équipement'
+  },
+  /* en-têtes de l'écran Équipement (unités converties par tLab) */
+  EQH = {
+    fabricant: 'fabricant',
+    vol: 'volume du brassin (L)',
+    eff: 'rendement (%)',
+    cmax: 'volume maxi empâtage (L)',
+    mort: 'volume mort sous le panier (L)',
+    pcuve: 'pertes cuve d’empâtage (L)',
+    evap: 'évaporation (L/h)',
+    trub: 'pertes trub / refroidissement (L)',
+    pferm: 'pertes fond de fermenteur (L)',
+    ret: 'rétention des grains (L/kg)',
+    ratio: 'ratio d’empâtage (L/kg)'
   },
   TXT = [
     'name',
     'unite',
     'maltier',
+    'fabricant',
     'labo',
     'ppg',
     'b46',
@@ -116,11 +135,42 @@ const ESCC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39
   esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESCC[c]);
 const labM = x => (x.maltier ? `${x.name} (${x.maltier})` : x.name),
   lab = (t, x) => (t === 'malts' ? labM(x) : x.name);
+/* 6.17.17 : index des noms, valable seulement pendant withIdx(f) (f ne doit renommer aucun composant) ; sans lui,
+   chaque recherche parcourait toute la base (des milliers de recherches par écran) */
+let FIDX = null;
+const withIdx = f => {
+  if (FIDX) return f();
+  FIDX = {};
+  try {
+    return f();
+  } finally {
+    FIDX = null;
+  }
+};
+const idxOf = t => {
+  if (FIDX[t] && FIDX[t].a === S[t] && FIDX[t].n === S[t].length) return FIDX[t];
+  const l = new Map(),
+    m = new Map();
+  S[t].forEach(x => {
+    const a = String(lab(t, x)).toLowerCase(),
+      b = String(x.name).toLowerCase();
+    if (!l.has(a)) l.set(a, x);
+    if (!m.has(b)) m.set(b, x);
+  });
+  return (FIDX[t] = { a: S[t], n: S[t].length, l, m });
+};
 const find = (t, n) => {
   const q = String(n).trim().toLowerCase();
+  if (FIDX) {
+    const x = idxOf(t);
+    return x.l.get(q) || x.m.get(q);
+  }
   return S[t].find(x => lab(t, x).toLowerCase() === q) || S[t].find(x => String(x.name).toLowerCase() === q);
 };
 const num = v => (v !== '' && !isNaN(v) ? +v : v);
+/* moyenne d'une fourchette de levure (atténuation, floculation) ; « - » si non publiée */
+const yPct = (y, k) =>
+  y && (y[k + '_min'] !== '' || y[k + '_max'] !== '') ? nf(((+y[k + '_min'] || 0) + (+y[k + '_max'] || 0)) / 2, 0) + ' %' : '-';
 const pseed = t => parse(SEED[t], t === 'styles' ? COLS.styles.slice(0, 21) : SCB(t));
 function parse(txt, cols) {
   return txt
@@ -258,7 +308,7 @@ const uGl = () => UN('carbo') === 'g/L',
   coN = v => nf(uGl() ? +v * 1.977 : +v, 2),
   coF = v => coN(v) + ' ' + coU();
 /* clés de S.kv.equip / S.kv.equip.w / Calculs exprimées en volume (1) ou en volume par kg (2), par heure */
-const UVK = { vol: 1, evap: 1, cmax: 1, mort: 1, fmax: 1, pferm: 1, cv: 1, hv: 1, ratio: 2, ratioD: 2, abs: 2, occ: 2, ret: 2 },
+const UVK = { vol: 1, evap: 1, cmax: 1, mort: 1, pcuve: 1, trub: 1, fmax: 1, pferm: 1, cv: 1, hv: 1, ratio: 2, ratioD: 2, occ: 2, ret: 2 },
   /* valeur affichée d'une clé UVK (L, L/kg → gal, gal/lb…) et saisie → base */
   uvV = (k, v) => (+v / vK()) * (UVK[k] === 2 ? kK() : 1),
   uvOn = k => uGal() || (UVK[k] === 2 && uLb()),
@@ -358,7 +408,6 @@ const defaults = () => ({
     units: { ...UDEF },
     t0: 12,
     chauffe: 1.5,
-    abs: 1,
     prix_kwh: 0.2,
     prix_m3: 4,
     autoOn: true,
@@ -391,7 +440,7 @@ function fill(t) {
       delete o.prix_g;
     }
     (COLS[t] || []).forEach(c => {
-      if (o[c] === undefined) o[c] = TXT.includes(c) || (t === 'ings' && BLANK.includes(c)) ? '' : 0;
+      if (o[c] === undefined) o[c] = TXT.includes(c) || isBlank(t, c) ? '' : 0;
       if (/^prix/.test(c) && (o[c] === '' || o[c] === null || o[c] !== o[c])) o[c] = 0;
     });
     if (t === 'ings' && o.prix_kg !== undefined) {
@@ -456,7 +505,7 @@ function migrate() {
   const VIDE = S.kv.equip.vide || [] /* 6.11.0 : base créée sans ces tables : ne pas les remplir */;
   for (const t in COLS) {
     if (VIDE.includes(t)) S[t] = S[t] || [];
-    else if (!S[t] || (!S[t].length && ['malts', 'hops', 'yeasts', 'styles'].includes(t))) {
+    else if (!S[t] || (!S[t].length && ['malts', 'hops', 'yeasts', 'styles', 'equips'].includes(t))) {
       S[t] = pseed(t);
       fresh.push(t);
     }
@@ -497,6 +546,34 @@ function migrate() {
         dn[t] = 1;
         MIG = true;
       }
+  }
+  /* 6.19.5 : levures de la base restées incomplètes (atténuation, floculation, température) : cases vides remplies une fois d'après le
+     catalogue ; une valeur déjà présente n'est jamais changée */
+  if (typeof CAT !== 'undefined' && !S.kv.equip.levtrous1) {
+    const D = new Map(parse(CAT.yeasts, SCB('yeasts')).map(o => [o.name, o])),
+      vide = v => v === '' || v == null;
+    S.yeasts.forEach(o => {
+      const d = D.get(o.name);
+      if (d) LEVF.forEach(k => vide(o[k]) && !vide(d[k]) && (o[k] = d[k]));
+    });
+    S.kv.equip.levtrous1 = 1;
+    MIG = true;
+  }
+  /* 6.18.4 : premier passage : les réglages d'équipement des Paramètres deviennent l'équipement actif (calculs inchangés) */
+  if (!eqCur()) {
+    S.equips.unshift(eqFromParams());
+    MIG = true;
+  }
+  /* 6.19.1 : modèles fournis déjà modifiés : leurs valeurs initiales sont celles des données de départ (une fois) */
+  if (!S.kv.equip.eqini1) {
+    const D = new Map(pseed('equips').map(o => [o.name, o]));
+    S.equips.forEach(o => {
+      if (o.ini || !D.has(o.name)) return;
+      o.ini = eqVals(D.get(o.name));
+      if (!eqMod(o)) delete o.ini;
+    });
+    S.kv.equip.eqini1 = 1;
+    MIG = true;
   }
   /* Styles : nouvelle base BJCP 2021 complète (remplace l'ancienne liste de départ, une seule fois) */
   if (!S.kv.equip.bjcp21) {
@@ -1133,12 +1210,13 @@ function newBaseState(tb) {
   /* malts, houblons, levures, styles : liste vide → remplie au chargement par migrate() (échelle des arômes comprise) ;
      eaux, ingrédients, consommables : données de départ écrites tout de suite ; tables décochées : vides (E.vide) */
   Object.keys(COLS).forEach(t => (o[t] = tb.includes(t) && !['malts', 'hops', 'yeasts', 'styles'].includes(t) ? pseed(t) : []));
+  o.equips = S.equips /* 6.18.4 : comme les paramètres, l'équipement est repris de la base actuelle */;
   if (!tb.includes('biblio')) {
     o.biblio = [];
     o.html = [];
   }
   o.brassins = [] /* 6.16.0 : une nouvelle base démarre sans brassins (leur stock déduit est celui de la base actuelle) */;
-  E.vide = Object.keys(COLS).filter(t => !tb.includes(t));
+  E.vide = Object.keys(COLS).filter(t => t !== 'equips' && !tb.includes(t));
   E.courses = [];
   E.arech = [];
   return JSON.stringify(o);
@@ -1393,11 +1471,15 @@ function compute() {
   }
   ibu = ibus.reduce((a, b) => a + b, 0);
   const ys = R.yeasts.map(h => find('yeasts', h.n)).filter(Boolean),
-    mn = f => (ys.length ? ys.reduce((a, y) => a + (+y[f] || 0), 0) / ys.length : null),
+    /* 6.17.11 : une valeur non publiée (vide) ne compte pas dans la moyenne (avant : 0) */
+    mn = f => {
+      const v = ys.filter(y => y[f] !== '' && y[f] != null && !(f.startsWith('att') && levBact(y)));
+      return v.length ? v.reduce((a, y) => a + (+y[f] || 0), 0) / v.length : null;
+    },
     attAdj = mashAttAdj(R),
-    att = Math.max(0, Math.min(100, (ys.length ? (mn('att_min') + mn('att_max')) / 2 : 75) + attAdj)),
+    att = Math.max(0, Math.min(100, (mn('att_min') !== null ? (mn('att_min') + mn('att_max')) / 2 : 75) + attAdj)),
     fg = 1 + ((pts + sf) * (1 - att / 100) + snf) / 1000,
-    floc = ys.length ? (mn('floc_min') + mn('floc_max')) / 2 : null;
+    floc = mn('floc_min') !== null ? (mn('floc_min') + mn('floc_max')) / 2 : null;
   return {
     att,
     attAdj,
@@ -1885,7 +1967,8 @@ document.addEventListener('change', e => {
     save();
   }
 });
-function updCart() {
+const updCart = () => withIdx(updCart0);
+function updCart0() {
   if (courSync()) {
     const el = $('#courses');
     if (el) el.innerHTML = coursesBox();
@@ -2363,6 +2446,7 @@ function yeastFlow(sel) {
       y0 = top + i * (2 * rowH + gap + 16),
       nm = hh(lab('yeasts', o)),
       r = (a, b, yy, hatch, t) => {
+        if (a === '' && b === '') return `<text class="yv" x="${X(0) + 5}" y="${yy + rowH - 5}">-</text>`;
         a = +a || 0;
         b = +b || 0;
         if (b < a) [a, b] = [b, a];
@@ -3051,14 +3135,14 @@ function refresh() {
     const d = find('yeasts', h.n),
       a = $('#ya' + i),
       f = $('#yf' + i);
-    if (a) a.textContent = d ? nf((d.att_min + d.att_max) / 2, 0) + ' %' : '-';
-    if (f) f.textContent = d ? nf((d.floc_min + d.floc_max) / 2, 0) + ' %' : '-';
+    if (a) a.textContent = yPct(d, 'att');
+    if (f) f.textContent = yPct(d, 'floc');
   });
   const ta = $('#ya-t'),
     tf = $('#yf-t');
   if (ta) {
     const m = R.yeasts.length > 1;
-    ta.textContent = c.floc === null ? '-' : (m ? 'moy. ' : '') + nf(c.att, 0) + ' %';
+    ta.textContent = c.attMin === null ? '-' : (m ? 'moy. ' : '') + nf(c.att, 0) + ' %';
     tf.textContent = c.floc === null ? '-' : (m ? 'moy. ' : '') + nf(c.floc, 0) + ' %';
   }
   const it = $('#ibu-t');
@@ -3411,25 +3495,36 @@ const FNUMTIP =
 const bibV = (c, v) => (c === 'og' || c === 'fg' ? dV(v) : c === 'ebc' ? cV(v) : +v),
   bibDec = c => (c === 'og' || c === 'fg' ? dDec() : c === 'ebc' ? cDec() : BIBNUM[c]);
 const isNum = x => x !== '' && x !== null && x !== undefined && !isNaN(fnum(x));
+const STKTOP = ['malts', 'hops', 'yeasts'],
+  inStk = (t, o) => STKTOP.includes(t) && +o.stock > 0,
+  stkRank = o => (newRow(o) ? 2 : +o.stock > 0 ? 1 : 0);
 function fltApply(t) {
   const act = Object.entries(FLT[t] || {}).filter(([, v]) => v !== ''),
     arr = S[t],
-    vis = [];
-  document.querySelectorAll(t === 'styles' ? 'tr[data-ss]' : 'tr[data-ri]').forEach(tr => {
-    const o = arr[+(tr.dataset.ss !== undefined ? tr.dataset.ss : tr.dataset.ri)],
-      ok =
+    vis = [],
+    nums = {},
+    pass = o =>
         !o ||
         newRow(o) /* 6.14.14 : ligne qu'on vient d'ajouter, toujours visible malgré les filtres */ ||
         act.every(([c, v]) => {
           if (c === 'stock' && /^[01]$/.test(v.trim())) return (+o.stock > 0) === (v.trim() === '1');
           const f = numFilter(v);
           /* filtre numérique : seulement sur une colonne numérique (sinon texte) ; cellule vide = écartée */
-          if (f && arr.some(x => isNum(x[c]))) return isNum(o[c]) && f(fnum(ucOut(t, c, o[c])));
+          if (f && (nums[c] ??= arr.some(x => isNum(x[c])))) return isNum(o[c]) && f(fnum(ucOut(t, c, o[c])));
           return nrm(o[c]).includes(nrm(v));
         });
-    tr.style.display = ok ? '' : 'none';
-    if (ok) vis.push(tr);
-  });
+  if (t === 'styles')
+    document.querySelectorAll('tr[data-ss]').forEach(tr => {
+      tr.style.display = pass(arr[+tr.dataset.ss]) ? '' : 'none';
+    });
+  else
+    arr.forEach((o, i) => {
+      if (pass(o)) vis.push(i);
+    });
+  /* 6.19.1 : l'équipement actif (étoile jaune) reste en tête de liste, quel que soit le tri */
+  if (t === 'equips') vis.sort((a, b) => !!arr[b].actif - !!arr[a].actif);
+  /* 6.19.3 : malts, houblons, levures : lignes en stock d'abord (après une ligne qu'on vient d'ajouter) */
+  if (STKTOP.includes(t)) vis.sort((a, b) => stkRank(arr[b]) - stkRank(arr[a]));
   const bar = document.getElementById('pager'),
     tbl = main.querySelector('.scr table.db');
   if (tbl) tbl.querySelectorAll('tr.pgfill').forEach(r => r.remove());
@@ -3438,12 +3533,11 @@ function fltApply(t) {
   if (n <= PGSZ) {
     PG[t] = 0;
     bar.innerHTML = '';
+    dbPut(t, tbl, vis);
     return;
   }
   PG[t] = Math.max(0, Math.min(PG[t] || 0, Math.ceil(n / PGSZ) - 1));
-  vis.forEach((tr, k) => {
-    if (k < PG[t] * PGSZ || k >= (PG[t] + 1) * PGSZ) tr.style.display = 'none';
-  });
+  dbPut(t, tbl, vis.slice(PG[t] * PGSZ, (PG[t] + 1) * PGSZ));
   bar.innerHTML = pgBar(t, n);
   if (tbl) pgFill(tbl, Math.min(PGSZ, n - PG[t] * PGSZ));
 }
@@ -3476,7 +3570,7 @@ function fltInput(el) {
               S[t].map(o => String(o[c] == null ? '' : o[c])).filter(x => x && x.length <= 80 && nrm(x).includes(v))
             )
           ]
-            .slice(0, 15)
+            .filter(acPick(el.value))
             .map(x => `<option value="${esc(x)}">`)
             .join('')
         : '';
@@ -3521,7 +3615,11 @@ function rvBlock(t) {
 const dbShow = (o, c, ro) => (ro && c !== 'name' && typeof o[c] === 'string' ? tx(o[c]) : o[c]);
 /* 6.15.0 : colonnes des bases qui suivent l'unité choisie (la base garde EBC pour les malts, SRM / SG pour les styles) */
 const UCOL = (t, c) =>
-    t === 'malts' && c === 'ebc'
+    t === 'equips'
+      ? UVK[c]
+        ? 'uv' + UVK[c] /* 6.18.4 : volumes (uv1), volumes par kg (uv2) */
+        : ''
+      : t === 'malts' && c === 'ebc'
       ? 'ebc'
       : t === 'styles' && /^srm_/.test(c)
         ? 'srm'
@@ -3546,6 +3644,7 @@ const UCOL = (t, c) =>
   /* valeur de la base → nombre dans l'unité choisie */
   ucNum = (t, c, n) => {
     const k = UCOL(t, c);
+    if (/^uv/.test(k)) return uvV(c, n);
     return k === 'ebc'
       ? cV(n)
       : k === 'srm'
@@ -3572,6 +3671,7 @@ const UCOL = (t, c) =>
   ucOut = (t, c, v) => {
     const k = UCOL(t, c);
     if (!k || !isNum(v)) return v;
+    if (/^uv/.test(k)) return uvFld(c, fnum(v));
     if (
       (k === 'ebc' && !uSrm()) ||
       (k === 'srm' && uSrm()) ||
@@ -3589,22 +3689,48 @@ const UCOL = (t, c) =>
   ucIn = (t, c, v) => {
     const k = UCOL(t, c);
     if (!k || typeof v !== 'number') return v;
+    if (/^uv/.test(k)) return uvIn(c, v);
     return k === 'ebc' ? cIn(v) : k === 'srm' ? cSrmIn(v) : k === 'temp' ? tIn(v) : k === 'vol' ? vIn(v) : k === 'pvol' ? vPIn(v) : k === 'kg' ? kIn(v) : k === 'g' ? gIn(v) : k === 'pkg' ? pkIn(v) : k === 'pg' ? pgIn(v) : dIn(v);
   };
-function dbRows(t, ed) {
+/* 6.17.17 : seules les lignes de la page affichée sont dans l'écran ; une ligne déjà construite est gardée (DBR.m),
+   avec sa saisie en cours, et remise en place quand on revient sur sa page */
+let DBR = null;
+function dbPut(t, tbl, L) {
+  if (!tbl) return;
+  if (!DBR || DBR.t !== t) DBR = { t, ed: -1, m: new Map() };
+  const tb = tbl.querySelector('tr.hd').parentNode,
+    miss = L.filter(i => !DBR.m.has(i));
+  if (miss.length) {
+    const x = document.createElement('tbody');
+    x.innerHTML = dbRows(t, DBR.ed, miss);
+    [...x.children].forEach(tr => DBR.m.set(+tr.dataset.ri, tr));
+    dbBind(t, x);
+  }
+  const old = [...tb.querySelectorAll('tr[data-ri]')],
+    now = L.map(i => DBR.m.get(i));
+  if (old.length !== now.length || old.some((tr, k) => tr !== now[k])) {
+    old.forEach(tr => tr.remove());
+    tb.append(...now);
+  }
+  updCart();
+}
+function dbRows(t, ed, only) {
   const cols = COLS[t],
     ro = true,
     calc = c => t === 'malts' && (c === 'ppg' || c === 'b46'),
     /* 6.10.7 : colonnes de texte au moins aussi larges que leur valeur la plus longue (toutes les pages, 60 car. au plus) */
-    mw = {};
-  cols.forEach(c => {
-    const n = Math.min(60, Math.max(0, ...S[t].map((o, i) => String(dbShow(o, c, i !== ed) ?? '').length)));
-    if (n > 8) mw[c] = ` style="min-width:calc(${n}ch + 14px)"`;
-  });
-  return S[t]
+    mw = (DBR && DBR.t === t && DBR.mw) || {};
+  if (!DBR.mw)
+    cols.forEach(c => {
+      const n = Math.min(60, Math.max(0, ...S[t].map((o, i) => String(dbShow(o, c, i !== ed) ?? '').length)));
+      if (n > 8) mw[c] = ` style="min-width:calc(${n}ch + 14px)"`;
+    });
+  DBR.mw = mw;
+  return only
+    .map(i => [S[t][i], i])
     .map(
-      (o, i) =>
-        `<tr data-ri="${i}">${cols.map(c => `<td><input${calc(c) ? ' class="calc"' : ''} data-t="${t}" data-i="${i}" data-c="${c}" value="${esc(ucOut(t, c, dbShow(o, c, i !== ed)))}"${calc(c) || (ro && i !== ed) ? ' readonly' : ''}${mw[c] || ''}></td>`).join('')}<td class="act">${ro ? `<button data-ed="${i}" class="${i === ed ? '' : 'pen'}" title="Modifier">${i === ed ? 'OK' : '✎'}</button>` : ''}<button class="dup" data-dup="${i}" title="Dupliquer">⧉</button><button class="cart" data-cartd="${t}" data-i="${i}" hidden>🛒</button>${o.sys ? '' : `<button class="x" data-dr="${i}" title="Supprimer">✕</button>`}</td></tr>`
+      ([o, i]) =>
+        `<tr data-ri="${i}"${o.actif ? ' class="eqon"' : inStk(t, o) ? ' class="stk"' : ''}>${cols.map(c => `<td><input${calc(c) ? ' class="calc"' : ''} data-t="${t}" data-i="${i}" data-c="${c}" value="${esc(ucOut(t, c, dbShow(o, c, i !== ed)))}"${calc(c) || (ro && i !== ed) ? ' readonly' : ''}${mw[c] || ''}></td>`).join('')}<td class="act">${t === 'equips' ? eqBtn(o, i) : ''}${ro ? `<button data-ed="${i}" class="${i === ed ? '' : 'pen'}" title="Modifier">${i === ed ? 'OK' : '✎'}</button>` : ''}<button class="dup" data-dup="${i}" title="Dupliquer">⧉</button>${t === 'equips' ? '' : `<button class="cart" data-cartd="${t}" data-i="${i}" hidden>🛒</button>`}${o.sys ? '' : o.actif ? '<button class="x" style="visibility:hidden" tabindex="-1">✕</button>' : `<button class="x" data-dr="${i}" title="Supprimer">✕</button>`}${t === 'equips' ? eqRstBtn(o, i) : ''}</td></tr>`
     )
     .join('');
 }
@@ -3632,18 +3758,17 @@ function dbPatch(t, ed = -1, top) {
   const y = sc.scrollTop,
     tb = hd.parentNode;
   tb.querySelectorAll('tr[data-ri]').forEach(r => r.remove());
-  tb.insertAdjacentHTML('beforeend', dbRows(t, ed));
+  DBR = { t, ed, m: new Map() };
   const h3 = main.querySelector('.panel h3');
   if (h3 && h3.firstChild && h3.firstChild.nodeType === 3)
     h3.firstChild.nodeValue = TITLES[t] + ' (' + S[t].length + ') ';
-  dbBind(t);
-  updCart();
+  if (t === 'equips') eqTitle();
   if (top) PG[t] = 0;
   fltApply(t);
   sc.scrollTop = top ? 0 : y;
 }
-function dbBind(t) {
-  main.querySelectorAll('[data-ed]').forEach(
+function dbBind(t, root) {
+  root.querySelectorAll('[data-ed]').forEach(
     b =>
       (b.onclick = () => {
         const tr = b.closest('tr'),
@@ -3653,14 +3778,19 @@ function dbBind(t) {
         );
         b.textContent = on ? 'OK' : '✎';
         b.classList.toggle('pen', !on);
-        if (!on) NEWROWS = NEWROWS.filter(n => n.o !== S[t][+tr.dataset.ri]); /* ligne ajoutée validée par OK */
+        if (!on) {
+          NEWROWS = NEWROWS.filter(n => n.o !== S[t][+tr.dataset.ri]); /* ligne ajoutée validée par OK */
+          if (STKTOP.includes(t)) fltApply(t); /* stock modifié : la ligne prend sa place */
+        }
       })
   );
-  main.querySelectorAll('[data-dup]').forEach(
+  root.querySelectorAll('[data-dup]').forEach(
     b =>
       (b.onclick = () => {
         const i = +b.dataset.dup,
           o = { ...S[t][i] };
+        delete o.actif;
+        delete o.ini;
         o.name = String(o.name) + ' (copie)';
         S[t].splice(i + 1, 0, o);
         if (t === 'malts') recalcMalts();
@@ -3668,7 +3798,35 @@ function dbBind(t) {
         dbPatch(t);
       })
   );
-  main.querySelectorAll('[data-dr]').forEach(
+  root.querySelectorAll('[data-eqa]').forEach(
+    b =>
+      (b.onclick = () => {
+        S.equips.forEach(o => delete o.actif);
+        S.equips[+b.dataset.eqa].actif = 1;
+        eqApply(1);
+        save();
+        dbPatch('equips', -1, 1);
+      })
+  );
+  root.querySelectorAll('[data-eqr]').forEach(
+    b =>
+      (b.onclick = async () => {
+        const o = S.equips[+b.dataset.eqr];
+        if (
+          !(await bcAsk('Remettre les valeurs initiales de « ' + o.name + ' » ? Les valeurs actuelles seront perdues.', {
+            title: 'Valeurs initiales',
+            ok: 'Remettre'
+          }))
+        )
+          return;
+        Object.assign(o, o.ini);
+        delete o.ini;
+        eqApply();
+        save();
+        dbPatch('equips');
+      })
+  );
+  root.querySelectorAll('[data-dr]').forEach(
     b =>
       (b.onclick = () => {
         S[t].splice(+b.dataset.dr, 1);
@@ -3684,10 +3842,11 @@ function dbScreen(t, ed = -1) {
     csv = true,
     calc = c => t === 'malts' && (c === 'ppg' || c === 'b46'),
     fmt = csv ? 'CSV' : 'JSON';
-  main.innerHTML = `<div class="panel" style="margin:10px 12px">${RK[t] ? rvBlock(t) : ''}<h3>${TITLES[t]} (${S[t].length}) ${['malts', 'hops', 'yeasts'].includes(t) ? '<small>notes aromatiques : échelle 0 à 5</small>' : ''}<button id="exj">Exporter ${fmt}</button><button id="csvp" title="Coller des données au format CSV dans une zone de texte">📋 Coller CSV</button><button id="clr" class="dng">Tout effacer</button></h3>
-<div class="scr"><table class="db">${fltRow(t, cols, TXT)}<tr class="hd">${cols.map(c => `<th class="srt" data-sort="${c}">${{ prix_g: t === 'hops' || t === 'ings' ? 'prix/' + gU() : 'prix/g', prix_kg: 'prix/' + kU(), prix_sachet: 'prix/sachet', prix_l: uGal() ? 'prix/gal' : 'prix/L', unite: 'unité', prix: 'prix (' + cur() + ')', stock: 'stock ' + tLab(STU[t]), ebc: uSrm() ? 'srm' : 'ebc', ...(t === 'ings' ? { potentiel: 'potentiel (L°/kg)', fermentescible: 'fermentescible (%)' } : {}), ...(uF() ? { t_min: 't min (°F)', t_max: 't max (°F)' } : {}) }[c] || (c === 'name' ? 'nom' : HFR[c] || (t === 'eaux' && EIL[c])) || c.replace(/_/g, ' ')}${arrow(t, c)}</th>`).join('')}<th class="addc"><button id="add" title="Ajouter une ligne">＋</button></th></tr>${dbRows(t, ed)}</table></div><div class="pager noprint" id="pager"></div></div>`;
+  main.innerHTML = `<div class="panel" style="margin:10px 12px">${RK[t] ? rvBlock(t) : ''}<h3>${TITLES[t]} (${S[t].length}) ${['malts', 'hops', 'yeasts'].includes(t) ? '<small>notes aromatiques : échelle 0 à 5</small>' : ''}${t === 'equips' ? '<small id="eqact"></small>' : ''}<button id="exj">Exporter ${fmt}</button><button id="csvp" title="Coller des données au format CSV dans une zone de texte">📋 Coller CSV</button><button id="clr" class="dng">Tout effacer</button></h3>
+<div class="scr"><table class="db">${fltRow(t, cols, TXT)}<tr class="hd">${cols.map(c => `<th class="srt" data-sort="${c}">${{ prix_g: t === 'hops' || t === 'ings' ? 'prix/' + gU() : 'prix/g', prix_kg: 'prix/' + kU(), prix_sachet: 'prix/sachet', prix_l: uGal() ? 'prix/gal' : 'prix/L', unite: 'unité', prix: 'prix (' + cur() + ')', stock: 'stock ' + tLab(STU[t]), ebc: uSrm() ? 'srm' : 'ebc', ...(t === 'ings' ? { potentiel: 'potentiel (L°/kg)', fermentescible: 'fermentescible (%)' } : {}), ...(uF() ? { t_min: 't min (°F)', t_max: 't max (°F)' } : {}) }[c] || (c === 'name' ? 'nom' : HFR[c] || (t === 'eaux' && EIL[c]) || (t === 'equips' && tLab(EQH[c]))) || c.replace(/_/g, ' ')}${arrow(t, c)}</th>`).join('')}<th class="addc"><button id="add" title="Ajouter une ligne">＋</button></th></tr></table></div><div class="pager noprint" id="pager"></div></div>`;
+  DBR = { t, ed, m: new Map() };
+  if (t === 'equips') eqTitle();
   fltApply(t);
-  updCart();
   drawRv(t);
   drawRv(t);
   main.querySelectorAll('th[data-sort]').forEach(
@@ -3701,7 +3860,7 @@ function dbScreen(t, ed = -1) {
   );
   $('#add').onclick = () => {
     const o = {};
-    cols.forEach(c => (o[c] = TXT.includes(c) || (t === 'ings' && BLANK.includes(c)) ? '' : 0));
+    cols.forEach(c => (o[c] = TXT.includes(c) || isBlank(t, c) ? '' : 0));
     o.name = 'Nouveau';
     S[t].unshift(o);
     NEWROWS.push({ t, o }) /* 6.14.14 : supprimée si on change d'écran sans cliquer sur OK */;
@@ -3717,7 +3876,7 @@ function dbScreen(t, ed = -1) {
         danger: 1
       })
     ) {
-      S[t] = S[t].filter(x => x.sys);
+      S[t] = S[t].filter(x => x.sys || x.actif);
       save();
       dbScreen(t);
     }
@@ -3729,11 +3888,19 @@ function dbScreen(t, ed = -1) {
   const ingest = a => {
     a.forEach(o => {
       if (!o || !o.name) return;
-      const i = S[t].findIndex(x => String(x.name).toLowerCase() === String(o.name).toLowerCase());
+      const lc = v => String(v || '').trim().toLowerCase(),
+        same = S[t].map((x, k) => k).filter(k => lc(S[t][k].name) === lc(o.name));
+      /* 6.17.4 : malts de même nom : même maltier d'abord ; un autre maltier = un autre malt (ajouté, pas remplacé) */
+      let i = same.length ? same[0] : -1;
+      if (t === 'malts' && lc(o.maltier)) {
+        i = same.find(k => lc(S[t][k].maltier) === lc(o.maltier)) ?? same.find(k => !lc(S[t][k].maltier)) ?? -1;
+      }
+      if (i >= 0 && t === 'equips') eqIni(S[t][i]);
       i >= 0 ? (S[t][i] = { ...S[t][i], ...o }) : S[t].push(o);
     });
     fill(t); /* prix vide → 0 */
     if (t === 'malts') recalcMalts();
+    if (t === 'equips') eqApply();
     save();
     dbScreen(t);
   };
@@ -3797,24 +3964,58 @@ function dbScreen(t, ed = -1) {
     );
     if (ok && ok.length) ingest(ok);
   };
-  dbBind(t);
 }
 /* Paramètres */
-/* Équipement & process : caractéristiques de l'équipement, puis sous-section « Valeurs par défaut »
-   (le ratio eau/grain n'est plus ici : c'est le « Ratio d’empâtage (L/kg) » saisi dans la Conception) */
-const EQ = [
-  /* 6.9.0 : « Volume à embouteiller » retiré (référence : écran Conception) ; « Volume maxi empâtage », « Volume mort sous
-     le panier » et le taux d'évaporation viennent des Paramètres de brassage (valeurs gardées dans E.w / E.evap) */
-  ['cmax', 'Volume maxi empâtage (L)', 'w'],
-  ['eff', 'Rendement d’empâtage (%)'],
-  ['mort', 'Volume mort sous le panier (L)', 'w'],
-  ['evap', 'Taux d’évaporation horaire (L/h)']
-];
+/* 6.18.4 : écran Équipement (S.equips). La ligne « actif » est recopiée par eqApply() là où les calculs la lisent : nom,
+   rendement, évaporation et ratio par défaut dans E, volumes et pertes dans E.w. Une perte vide compte pour 0, un volume
+   maxi vide = pas de limite, une rétention vide = valeur par défaut (WD.ret) */
+const EQW = ['cmax', 'mort', 'pcuve', 'trub', 'pferm'];
+const eqCur = () => (S.equips || []).find(o => o.actif);
+function eqApply(chg) {
+  const o = eqCur(),
+    E = S.kv.equip,
+    v = (k, d) => (isNum(o[k]) ? fnum(o[k]) : d);
+  if (!o) return;
+  E.w = E.w || {};
+  E.name = o.name;
+  E.eff = v('eff', 75);
+  E.evap = v('evap', 0);
+  /* 6.19.4 : équipement changé (chg) ou son ratio modifié : la recette en cours prend ce ratio ; sinon le ratio saisi en Conception reste */
+  const rt = v('ratio', 3) || 3;
+  if (chg || rt !== +E.ratioD) E.ratio = rt;
+  E.ratioD = rt;
+  EQW.forEach(k => (E.w[k] = v(k, 0)));
+  if (isNum(o.ret)) E.w.ret = fnum(o.ret);
+  else delete E.w.ret;
+}
+/* équipement tiré des anciens réglages des Paramètres (mêmes valeurs, donc mêmes calculs) */
+function eqFromParams() {
+  const E = S.kv.equip,
+    o = { name: E.name || 'BrewMonk B50', fabricant: '', vol: +E.vol || '', eff: E.eff, evap: E.evap, ratio: E.ratioD, actif: 1 };
+  [...EQW, 'ret'].forEach(k => (o[k] = wIn(k)));
+  if (!o.pcuve) o.pcuve = '';
+  return o;
+}
+const eqBtn = (o, i) =>
+  `<button class="eqa${o.actif ? ' on' : ''}" ${o.actif ? 'title="Équipement actif : ses valeurs servent aux calculs"' : `data-eqa="${i}" title="Utiliser cet équipement pour les calculs"`}>${ic('star')}</button>`;
+/* 6.19.1 : valeurs initiales d'un équipement (o.ini) : gardées juste avant sa première modification, remises par le bouton
+   de fin de ligne, visible seulement si une valeur en diffère (place toujours réservée) */
+const eqVals = o => Object.fromEntries(COLS.equips.map(c => [c, o[c] ?? '']));
+const eqMod = o => !!o.ini && COLS.equips.some(c => String(o[c] ?? '') !== String(o.ini[c] ?? ''));
+function eqIni(o) {
+  if (!o.ini && !newRow(o)) o.ini = eqVals(o);
+}
+const eqRstBtn = (o, i) =>
+  `<button class="eqr" data-eqr="${i}" title="Remettre les valeurs initiales"${eqMod(o) ? '' : ' style="visibility:hidden"'}>${ic('refccw')}</button>`;
+function eqTitle() {
+  const el = $('#eqact'),
+    o = eqCur();
+  if (el) el.innerHTML = o ? `— équipement actif : <b data-nt>${esc(o.name)}</b>` : '';
+}
 const EQD = [
   ['chauffe', 'Chauffe (°C/min)'],
   ['ogT', 'DI cible par défaut'],
-  ['ibuT', 'IBU cible par défaut'],
-  ['ratioD', 'Ratio d’empâtage par défaut (L/kg)']
+  ['ibuT', 'IBU cible par défaut']
 ];
 function updParams() {
   if (!$('#te-k')) return;
@@ -3877,6 +4078,65 @@ function params() {
       )}${S.elec.map((l, i) => (l.auto ? '' : `<tr>${L('elec', i, 'name', l.name, 1)}${L('elec', i, 'w', l.w)}${L('elec', i, 'min', l.min)}<td class="pc" id="pk${i}"></td><td class="pc" id="ec${i}"></td>${X('elec', i)}</tr>`)).join('')}<tr class="sum"><td>Total</td><td></td><td></td><td id="te-k"></td><td id="tot-elec"></td><td></td></tr></table></div>${fontsPanel()}${contactPanel()}</div>${arPanel()}</div>`;
   updParams();
   logoBind();
+  parPack(true);
+}
+/* 6.19.6 : Paramètres : sections réparties entre les deux colonnes pour laisser le moins d'espace vide (toutes les répartitions sont
+   essayées ; Process reste en haut à gauche, l'ordre de départ est gardé dans chaque colonne). Refait si une hauteur ou la largeur change ;
+   sur une seule colonne : ordre de départ */
+let PARRO = null;
+function parPack(neuf) {
+  const g = main.querySelector('.pg'),
+    C = g ? [...g.querySelectorAll(':scope > .col2')] : [];
+  if (CURSCR !== 'params' && !neuf) return;
+  if (C.length !== 2) return;
+  if (neuf) {
+    let n = 0;
+    C.forEach((c, k) => [...c.children].forEach(p => ((p.dataset.pko = n++), (p.dataset.pkc = k))));
+    if (PARRO) PARRO.disconnect();
+    /* à l'image suivante : déplacer une section pendant l'observation lève « ResizeObserver loop » (affichée comme une erreur) */
+    let raf = 0;
+    PARRO = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => parPack());
+    });
+    PARRO.observe(g);
+    C.forEach(c => [...c.children].forEach(p => PARRO.observe(p)));
+  }
+  const P = C.flatMap(c => [...c.children]).sort((a, b) => a.dataset.pko - b.dataset.pko),
+    two = getComputedStyle(g).gridTemplateColumns.split(' ').length > 1,
+    gap = parseFloat(getComputedStyle(C[0]).rowGap) || 0,
+    H = P.map(p => p.getBoundingClientRect().height + gap);
+  let best = P.map(p => +p.dataset.pkc);
+  if (two) {
+    let bm = Infinity,
+      bn = 0;
+    for (let m = 0; m < 1 << (P.length - 1); m++) {
+      const c = P.map((p, i) => (i ? (m >> (i - 1)) & 1 : 0)),
+        h = [0, 0];
+      let mv = 0;
+      P.forEach((p, i) => {
+        h[c[i]] += H[i];
+        mv += c[i] !== +p.dataset.pkc;
+      });
+      const x = Math.max(h[0], h[1]);
+      /* à égalité (moins d'un pixel) : le moins de sections déplacées */
+      if (x < bm - 1 || (x < bm + 1 && mv < bn)) {
+        bm = x;
+        bn = mv;
+        best = c;
+      }
+    }
+  }
+  if (P.every((p, i) => p.parentNode === C[best[i]])) return;
+  /* pas de déplacement d'une section en cours de saisie : refait à la sortie du champ */
+  const a = document.activeElement;
+  if (!neuf && a && a.matches('input, select, textarea') && P.some(p => p.contains(a))) {
+    a.addEventListener('blur', () => setTimeout(() => parPack()), { once: true });
+    return;
+  }
+  const y = scrollY;
+  P.forEach((p, i) => C[best[i]].append(p));
+  if (scrollY !== y) scrollTo(0, y);
 }
 
 /* Calculs d’eau (d’après la feuille Excel « calculs ») */
@@ -3884,6 +4144,7 @@ const WD = {
   mort: 8,
   occ: 0.7,
   ret: 0.825,
+  pcuve: 0,
   trub: 2,
   contr: 4,
   pferm: 2,
@@ -4040,11 +4301,8 @@ const WIN = [
     '',
     [
       ['fmax', 'Volume maxi du fermenteur inox (L)', 'w', 1],
-      ['pferm', 'Perte fond de fermenteur (L)', 'w', 2],
       ['occ', 'Occupation du malt sec concassé (L/kg)', 'w', 2],
-      ['ret', 'Rétention d’eau par les grains (L/kg)', 'w', 3],
-      ['pot', 'Potentiel du grain (L°/kg)', 'a', 1],
-      ['abs', 'Absorption des drêches (L/kg)', 'e', 2] /* 6.10.0 : venu des valeurs par défaut */
+      ['pot', 'Potentiel du grain (L°/kg)', 'a', 1]
     ]
   ]
 ];
@@ -4052,7 +4310,7 @@ function wIn(k) {
   const E = S.kv.equip,
     W = E.w || {},
     R = S.kv.recipe;
-  if (['ratio', 'vol', 'eff', 'evap', 'abs'].includes(k)) return +E[k] || 0;
+  if (['ratio', 'vol', 'eff', 'evap'].includes(k)) return +E[k] || 0;
   if (k === 'bout') return +E.vol || 0; /* volume à embouteiller = champ de l'écran Conception (source unique) */
   if (k === 'vmoût') return (+E.vol || 0) + wIn('pferm') - wIn('resuc');
   if (k === 'duree') {
@@ -4234,6 +4492,12 @@ function ensureProc() {
       ph.rows.splice(i < 0 ? ph.rows.length : i, 0, { k: 'sucre', n: 'Ajout de sucre' });
     }
   }
+  /* 6.18.4 : étape « Pertes de la cuve d’empâtage » (rôle pcuve), même règle que le sucre : insérée après la rétention au
+     premier équipement qui en a, masquée ensuite quand la perte est nulle */
+  if (wIn('pcuve') > 0 && !E.proc3.some(ph => ph.rows.some(r => r.k === 'pcuve'))) {
+    const ph = E.proc3.find(x => x.rows.some(r => r.k === 'ret')) || E.proc3[0];
+    if (ph) ph.rows.splice(ph.rows.findIndex(r => r.k === 'ret') + 1 || ph.rows.length, 0, { k: 'pcuve', n: 'Pertes de la cuve d’empâtage' });
+  }
   /* 6.13.0 : plus de notion de glace — les étapes de rôle « glace » sont retirées une fois des Process enregistrés */
   if (!E.noglace1) {
     E.proc3.forEach(ph => (ph.rows = ph.rows.filter(r => r.k !== 'glace')));
@@ -4248,6 +4512,7 @@ function procAuto() {
     emp: { a: kg * g('ratio') },
     mort: { a: g('mort') },
     ret: { l: kg * g('ret') },
+    pcuve: { l: g('pcuve') },
     evap: { l: g('evap') * g('duree') },
     trub: { l: g('trub') },
     pferm: { l: g('pferm') },
@@ -4264,7 +4529,7 @@ const sugBoilG = () =>
       return d && +d.potentiel > 0 && +r.g > 0 && SUG_BOIL.includes(ingUse(r));
     })
     .reduce((a, r) => a + +r.g, 0);
-const procShow = r => r.k !== 'sucre' || sugBoilG() > 0;
+const procShow = r => (r.k === 'sucre' ? sugBoilG() > 0 : r.k !== 'pcuve' || wIn('pcuve') > 0);
 function procRun(R0) {
   const P = ensureProc(),
     A = procAuto(),
@@ -4669,7 +4934,7 @@ function params0() {
     t === 'w'
       ? `<label>${tLab(l)}<input type="number" step="any" data-w="${k}" value="${UVK[k] && uvOn(k) ? uvFld(k, wIn(k)) : +(+wIn(k)).toFixed(2)}"></label>`
       : `<label>${tLab(l)}${k === 'ogT' && uPlato() ? ' (°P)' : ''}<input type="number" step="any" data-e="${k}" value="${eFld(k, E[k])}"></label>`; /* 6.15.0 / 6.15.1 : unités choisies */
-  main.innerHTML = `<div class="panel full"><h3>Équipement & process</h3><div class="eq"><label>Nom de l’équipement<input data-e="name" value="${esc(E.name || '')}"></label>${EQ.map(fld).join('')}</div><h4 class="eqsub">Valeurs par défaut</h4><div class="eq" id="eqdef">${EQD.map(fld).join('')}</div></div>`;
+  main.innerHTML = `<div class="panel full"><h3>Valeurs par défaut</h3><div class="eq" id="eqdef">${EQD.map(fld).join('')}</div></div>`;
 }
 const coefPanel = () => {
   const E = S.kv.equip;
@@ -4697,6 +4962,7 @@ const NAVIC = {
   styles: 'beer',
   ings: 'mortar',
   conso: 'box',
+  equips: 'nequip',
   html: 'nhtml',
   labels: 'ntag',
   sheet: 'nsheet',
@@ -4716,6 +4982,7 @@ const SCR = {
   styles: ['Styles', stylesScreen],
   ings: ['Ingrédients', () => dbScreen('ings')],
   conso: ['Consommables', () => dbScreen('conso')],
+  equips: ['Équipement', () => dbScreen('equips')],
   html: ['HTML', stub('HTML', 'Contenu à définir : génération HTML de la recette et du brassage.')],
   labels: ['Étiquettes', () => labelsScreen()],
   sheet: [
@@ -4751,7 +5018,7 @@ function docScreen() {
   main.innerHTML = `<iframe id="docf" class="docf" title="Documentation d’OpenMaltForge" src="doc/${f}?v=${VER}${light ? '&theme=light' : ''}"></iframe>`;
 }
 /* Paliers, volumes, densités */
-const VER = '6.17.1',
+const VER = '6.19.6',
   MASH = [
     'Palier Saccharification',
     'Palier I',
@@ -5117,8 +5384,8 @@ function htmlCode() {
             '#' + (i + 1),
             hh(h.n),
             nf(+h.g || 0, 0),
-            y[i] ? nf((y[i].att_min + y[i].att_max) / 2, 0) + ' %' : '-',
-            y[i] ? nf((y[i].floc_min + y[i].floc_max) / 2, 0) + ' %' : '-',
+            yPct(y[i], 'att'),
+            yPct(y[i], 'floc'),
             '-'
           )
         )
@@ -5405,7 +5672,7 @@ function biblio() {
           .filter(Boolean)
       )
     ].join(', ');
-  let L = S.biblio.map((r, i) => {
+  let L = withIdx(() => S.biblio.map((r, i) => {
     let c = { og: 0, fg: 0, ibu: 0, ebc: 0, abv: 0 };
     try {
       withRec(r, () => {
@@ -5430,7 +5697,7 @@ function biblio() {
       hops: names('hops', r.recipe.hops || []),
       yeasts: names('yeasts', r.recipe.yeasts || [])
     };
-  });
+  }));
   if (!SORT.biblio) SORT.biblio = { c: 'name', d: 1 };
   const so = SORT.biblio;
   {
@@ -5491,7 +5758,8 @@ function biblio() {
   if (paged) PG.biblio = Math.max(0, Math.min(PG.biblio || 0, Math.ceil(L.length / PGSZ) - 1));
   const LV = paged ? L.slice(PG.biblio * PGSZ, (PG.biblio + 1) * PGSZ) : L;
   const cut = t => `<td class="cut">${t ? `<div class="cutv" title="${esc(t)}">${hh(t)}</div>` : ''}</td>`;
-  const rows = LV.map(
+  /* 6.17.16 : en vue cartes, le tableau n'est plus construit (caché, il contenait toutes les recettes) */
+  const rows = (cv ? [] : LV).map(
     ({ i, r, c }) =>
       `<tr tabindex="-1"><td class="nm">${hh(r.name)}</td><td><input class="bxb" data-bbr="${i}" value="${esc(r.brasseur || (r.imp ? '-' : ''))}"${r.imp ? ' readonly tabindex="-1"' : ''} placeholder="–" title="${r.imp ? 'Recette importée : non modifiable' : 'Nom du brasseur'}"></td><td class="ckc">${brOk(r.id)}</td><td>${hh(r.style)}</td><td>${dN(c.og)}</td><td>${dN(c.fg)}</td><td>${nf(c.ibu, 1)}</td><td>${cN(c.ebc)}</td><td>${nf(c.abv, 1)}</td>${cut(names('malts', r.recipe.malts || []))}${cut(names('hops', r.recipe.hops || []))}${cut(names('yeasts', r.recipe.yeasts || []))}<td class="act"><span class="acts"><span class="as"><button class="pen" data-bview="${i}" title="Consulter la recette (lecture seule)">👁</button></span><span class="as">${r.imp ? '' : `<button class="pen" data-bedit="${i}" title="Modifier : ouvrir dans la conception">✎</button>`}</span><span class="as">${bxNeedRel(r) ? bxRelBtn(i) : ''}</span><span class="as"><button class="pen" data-bcopy="${i}" title="Copier la recette (pour la modifier)">📄</button></span><span class="as"><button class="pen" data-bexp="${i}" title="Exporter la recette (PDF, beer.xml, BeerJSON)">${ic('fexport')}</button></span><span class="as"><button class="pen" data-bmail="${i}" title="Envoyer la recette par mail (PDF, beer.xml, BeerJSON)">${ic('mail')}</button></span><span class="as"><button class="x" data-bdel="${i}" title="Supprimer">✕</button></span></span></td></tr>`
   ).join('');
@@ -5519,7 +5787,7 @@ function biblio() {
     bfBar = `<div class="bflt noprint">${BFC.map(bfi).join('')}${bfx}</div>`;
   const th = (c, l, x) =>
     `<th class="srt${x || ''}" data-sort="${c}"${c === 'embou' ? ' title="Coche verte = recette brassée (au moins un brassin)"' : ''}>${l}${arrow('biblio', c)}</th>`;
-  main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>Bibliothèque de recettes (${fa.length ? L.length + ' / ' : ''}${S.biblio.length})<span class="vwc"><button id="bview" title="Basculer entre la vue liste et la vue cartes">${cv ? '☰ Vue liste' : '▦ Vue cartes'}</button>${cv && bxLandOk() ? `<button id="bland" class="thsw blsw${S.kv.equip.bland ? ' dark' : ''}" role="switch" aria-checked="${S.kv.equip.bland ? 'true' : 'false'}" title="${S.kv.equip.bland ? 'Passer les cartes en portrait' : 'Passer les cartes en paysage'}"><span class="thk"></span>${ic('paysage').replace('<svg class="', '<svg class="thmo ')}${ic('portrait').replace('<svg class="', '<svg class="thsu ')}</button>` : ''}</span><label class="btn">Import beer.xml<input type="file" id="bximp" accept=".xml,.beerxml,text/xml" multiple hidden></label><label class="btn" title="Importer une recette depuis un PDF (Brewfather, BeerSmith)">Import PDF<input type="file" id="pdfimp" accept=".pdf,application/pdf" multiple hidden></label></h3>${cv ? bxCards(L, bfBar) : ''}<div class="scr"${cv ? ' style="display:none"' : ''}><table class="db lib"><colgroup><col class="c-nm"><col class="c-br"><col class="c-ok"><col class="c-st"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-l"><col class="c-l"><col class="c-l"><col></colgroup>${cv ? '' : bfRow}<tr class="hd">${th('name', 'Nom')}${th('brasseur', 'Brasseur')}${th('embou', 'Réalisé', ' ckc')}${th('style', 'Style')}${th('og', BFL.og)}${th('fg', BFL.fg)}${th('ibu', 'IBU')}${th('ebc', BFL.ebc)}${th('abv', 'ABV %')}${th('malts', 'Malts')}${th('hops', 'Houblons')}${th('yeasts', 'Levures')}<th></th></tr>${rows || '<tr><td colspan="13" style="padding:18px;color:var(--m)">' + (fa.length ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée. Utilisez « Sauvegarder » (en haut à droite) : la recette en cours de conception est ajoutée à la bibliothèque.') + '</td></tr>'}</table></div>${paged ? `<div class="pager noprint">${pgBar('biblio', L.length)}</div>` : ''}</div>`;
+  main.innerHTML = `<div class="panel" style="margin:10px 12px"><h3>Bibliothèque de recettes (${fa.length ? L.length + ' / ' : ''}${S.biblio.length})<span class="vwc"><button id="bview" title="Basculer entre la vue liste et la vue cartes">${cv ? '☰ Vue liste' : '▦ Vue cartes'}</button>${cv && bxLandOk() ? `<button id="bland" class="thsw blsw${S.kv.equip.bland ? ' dark' : ''}" role="switch" aria-checked="${S.kv.equip.bland ? 'true' : 'false'}" title="${S.kv.equip.bland ? 'Passer les cartes en portrait' : 'Passer les cartes en paysage'}"><span class="thk"></span>${ic('paysage').replace('<svg class="', '<svg class="thmo ')}${ic('portrait').replace('<svg class="', '<svg class="thsu ')}</button>` : ''}</span><label class="btn" title="Importer des recettes : beerXML, BeerJSON ou PDF (Brewfather, BeerSmith)">Import<input type="file" id="bximp" multiple hidden></label></h3>${cv ? bxCards(L, bfBar) : ''}${cv ? '' : `<div class="scr"><table class="db lib"><colgroup><col class="c-nm"><col class="c-br"><col class="c-ok"><col class="c-st"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-l"><col class="c-l"><col class="c-l"><col></colgroup>${cv ? '' : bfRow}<tr class="hd">${th('name', 'Nom')}${th('brasseur', 'Brasseur')}${th('embou', 'Réalisé', ' ckc')}${th('style', 'Style')}${th('og', BFL.og)}${th('fg', BFL.fg)}${th('ibu', 'IBU')}${th('ebc', BFL.ebc)}${th('abv', 'ABV %')}${th('malts', 'Malts')}${th('hops', 'Houblons')}${th('yeasts', 'Levures')}<th></th></tr>${rows || '<tr><td colspan="13" style="padding:18px;color:var(--m)">' + (fa.length ? 'Aucune recette ne correspond aux filtres.' : 'Aucune recette enregistrée. Utilisez « Sauvegarder » (en haut à droite) : la recette en cours de conception est ajoutée à la bibliothèque.') + '</td></tr>'}</table></div>`}${paged ? `<div class="pager noprint">${pgBar('biblio', L.length)}</div>` : ''}</div>`;
   bxScrollInit();
   if (paged) pgFill(main.querySelector('table.lib'), LV.length);
   {
@@ -5530,15 +5798,14 @@ function biblio() {
         save();
         biblio();
       };
-    const imf = (id, fn) => {
-      const im = $(id);
+    {
+      const im = $('#bximp');
       if (im)
         im.onchange = async e => {
           const fl = [...e.target.files];
           e.target.value = '';
           if (!fl.length) return;
-          const r = await fn(fl),
-            m = $('#hmsg'),
+          const r = await bxImport(fl),
             ad = Object.values(r.added).reduce((a, b) => a + b, 0);
           const msg =
             (r.ok.length
@@ -5557,6 +5824,7 @@ function biblio() {
                   ? ' — ingrédients encore absents : icône ↻ pour refaire la correspondance'
                   : '')
               : '') + (r.errs.length ? (r.ok.length ? ' · ' : '') + '⚠ ' + r.errs.join(' ; ') : '');
+          if (!msg) return; /* rien d'importé : format inconnu, déjà signalé par une fenêtre */
           biblio();
           const m2 = $('#hmsg');
           if (m2) {
@@ -5564,9 +5832,7 @@ function biblio() {
             m2.textContent = msg;
           }
         };
-    };
-    imf('#bximp', bxImport);
-    imf('#pdfimp', pdImport);
+    }
   }
   main.querySelectorAll('th[data-sort]').forEach(
     h =>
@@ -5782,6 +6048,11 @@ function styleFix() {
 /* 6.9.0 : ＋ Nouvelle recette — malts, houblons et levure tirés au hasard dans les bases : un malt de base (EBC ≤ 10)
    et deux autres malts, deux houblons (amérisant 60 min, aromatique 10 min), une levure ; les quantités sont ensuite
    ajustées aux cibles par le calcul. Seuls les composants utilisables (potentiel, alpha connus) sont tirés. */
+/* 6.19.5 : bactéries lactiques (atténuation de 10 % au plus) : elles acidifient sans atténuer, hors de la moyenne des levures ;
+   levures de refermentation, cidre, hydromel… : jamais tirées par le remplissage automatique */
+const LEVF = ['att_min', 'att_max', 'floc_min', 'floc_max', 't_min', 't_max'],
+  levBact = y => +y.att_max > 0 && +y.att_max <= 10,
+  LEV_PART = /^(SafCider|SafMead|SafAle F-2|SafBrew BR-8|AEB Fermo R03|Crossmyloof Sour|Jasper JY196)/;
 function newRandom(R) {
   const pick = (a, n) => {
       const c = a.slice(),
@@ -5801,7 +6072,7 @@ function newRandom(R) {
       2
     ),
     Y = pick(
-      (S.yeasts || []).filter(y => y && y.name),
+      (S.yeasts || []).filter(y => ok(y, 'att_min') && !levBact(y) && !LEV_PART.test(y.name)),
       1
     );
   if (base.length || others.length)
@@ -5969,7 +6240,7 @@ document.addEventListener('click', async e => {
     const [a, i] = d.pdel.split(':'),
       P = ensureProc();
     if (i !== undefined) {
-      if ((P[+a].rows[+i] || {}).k === 'sucre') return; /* 6.15.35 : étape « Ajout de sucre » non supprimable */
+      if (['sucre', 'pcuve'].includes((P[+a].rows[+i] || {}).k)) return; /* 6.15.35 / 6.18.4 : étapes non supprimables */
       P[+a].rows.splice(+i, 1);
     }
     else {
@@ -6065,6 +6336,11 @@ document.addEventListener('click', async e => {
 document.addEventListener('focusout', e => {
   if (e.target.dataset && e.target.dataset.pr !== undefined) setTimeout(updParams, 0);
 });
+/* 6.18.1 : autocomplétion, toutes les correspondances (plus de limite à 15). Un nom choisi dans la liste (et non tapé)
+   n'est plus proposé : WebKit rouvrait la liste avec ce seul nom. */
+let ACTAPE = true;
+document.addEventListener('input', e => (ACTAPE = /^(insertText|insertCompositionText|insertFromPaste|delete)/.test(e.inputType || '')), true);
+const acPick = v => n => ACTAPE || String(n) !== String(v);
 document.addEventListener('input', e => {
   const t = e.target,
     d = t.dataset,
@@ -6083,7 +6359,7 @@ document.addEventListener('input', e => {
       q.length >= 3
         ? S[d.rs]
             .filter(o => L(o).toLowerCase().includes(q))
-            .slice(0, 15)
+            .filter(o => acPick(v)(L(o)))
             .map(o => `<option value="${esc(L(o))}">`)
             .join('')
         : '';
@@ -6105,7 +6381,7 @@ document.addEventListener('input', e => {
         v.length >= 3
           ? S.eaux
               .filter(y => String(y.name).toLowerCase().includes(v))
-              .slice(0, 15)
+              .filter(y => acPick(t.value)(y.name))
               .map(y => `<option value="${esc(y.name)}">`)
               .join('')
           : '';
@@ -6282,7 +6558,18 @@ document.addEventListener('input', e => {
       nv = 0; /* prix vide → 0 */
       t.value = '0';
     }
+    if (d.t === 'equips' && !TXT.includes(d.c) && isNum(nv)) nv = Math.max(0, fnum(nv)); /* « 3,5 » accepté */
+    if (d.t === 'equips') eqIni(S.equips[d.i]);
     S[d.t][d.i][d.c] = ucIn(d.t, d.c, nv);
+    if (d.t === 'equips') {
+      const rb = t.closest('tr').querySelector('.eqr');
+      if (rb) rb.style.visibility = eqMod(S.equips[d.i]) ? '' : 'hidden';
+    }
+    if (d.t === 'equips' && S.equips[d.i].actif) {
+      eqApply();
+      eqTitle();
+    }
+    if (d.c === 'stock') t.closest('tr').classList.toggle('stk', inStk(d.t, S[d.t][d.i]));
     if (d.c === 'stock' || (d.t === 'eaux' && d.c === 'type')) updCart();
     if (d.t === 'malts' && d.c === 'potentiel') {
       recalcMalts();
@@ -6323,7 +6610,7 @@ document.addEventListener('input', e => {
           v.length >= 3
             ? (mix ? ['ings', 'conso'] : [d.k])
                 .flatMap(kk => S[kk].filter(x => !x.sys && lab(kk, x).toLowerCase().includes(v.toLowerCase())).map(x => lab(kk, x)))
-                .slice(0, 15)
+                .filter(acPick(v))
                 .map(n => `<option value="${esc(n)}">`)
                 .join('')
             : '';
@@ -6489,7 +6776,8 @@ load()
     console.error(e);
     seed();
   })
-  .then(() => {
+  .then(async () => {
+    await lblUiFont();
     ensureMash();
     recalcMalts();
     if (styleFix()) save();
@@ -6796,7 +7084,6 @@ if (typeof document !== 'undefined')
     [/^cc\d+$/, 'Coût = quantité × prix du consommable (bibliothèque).'],
     [/^ib\d+$/, 'IBU (Tinseth) apportés par ce houblon : poids, α %, usage, durée et coefficient d’utilisation.'],
     [/^al\d+$/, 'α moyen = (α min + α max) ÷ 2 du houblon (bibliothèque).'],
-    [/^pab$/, 'Absorption des drêches = poids des malts × absorption (L/kg).'],
     [/^pev$/, 'Évaporation = taux (L/h) × durée d’ébullition (h).'],
     [/^o-abv$/, 'ABV réel = (DI mesurée − DF mesurée) × 131,25.'],
     [/^calc-t$/, 'Température du mélange : (V chaud × T chaud + V froid × T froid) ÷ (V chaud + V froid) ; liquide froid à 0 °C ou moins = glace : (V chaud × T chaud − V glace × (80 + 0,5 × |T glace|)) ÷ volume total.'],
@@ -7154,7 +7441,7 @@ if (typeof document !== 'undefined')
         e.stopImmediatePropagation();
         return;
       }
-      if (el.type === 'text' && el.value[0] === '=' && !el.readOnly && !el.list) {
+      if (el.type === 'text' && el.value[0] === '=' && !el.readOnly && !el.list && !el.dataset.lst) {
         el.dataset.fx = '1';
         e.stopImmediatePropagation();
       }

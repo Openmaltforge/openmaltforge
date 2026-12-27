@@ -339,6 +339,12 @@ function lblRegFonts() {
     if (t && !fonts.some(x => x.n === dn)) lblFontFams(dn).forEach(fam => lblRegFont(fam, fontSrc(t), t.n, dn));
   });
 }
+/* 6.18.1 : police de l'interface (Inter) chargée avant le premier dessin de l'écran, sinon il est mis en page deux fois
+   (police de secours puis Inter) ; 0,4 s d'attente au plus */
+function lblUiFont() {
+  const f = Object.values(lblRegFonts.faces).filter(x => /^["']?Inter["']?$/.test(x.family));
+  return Promise.race([Promise.all(f.map(x => x.load())), new Promise(r => setTimeout(r, 400))]).catch(() => {});
+}
 lblRegFonts.faces = {};
 /* retire de l'écran les faces d'une police supprimée (ou celles qu'elle remplaçait) */
 function lblUnregFont(n, viaToo) {
@@ -1954,13 +1960,32 @@ function fddClose() {
   if (!FDD) return;
   FDD.box.remove();
   FDD.i.setAttribute('aria-expanded', 'false');
+  if (FDD.list) FDD.i.setAttribute('list', FDD.list);
   FDD = null;
 }
-function fddOpen(i) {
-  /* select.ssel : style de la Conception (6.10.4) — même liste, filtrée à partir de 3 lettres (15 au plus), comme les
+/* 6.18.2 : choix d'un champ à <datalist> (sans <select>), pour la liste complète ouverte par la gomme */
+function gomNames(i) {
+  const d = i.dataset;
+  if (d.fc !== undefined) return S[d.ft].map(o => String(o[d.fc] == null ? '' : o[d.fc])).filter(x => x.length <= 80);
+  if (d.rs !== undefined) return S[d.rs].map(o => String(lab(d.rs, o)));
+  if (d.wf === 'n') return S.eaux.map(o => String(o.name));
+  if (d.f === 'n' && S[d.k]) return S[d.k].filter(o => !o.sys).map(o => String(lab(d.k, o)));
+  const l = document.getElementById(i.getAttribute('list') || d.lst || (FDD && FDD.i === i && FDD.list) || '');
+  return l ? [...l.options].map(o => o.value) : [];
+}
+const gomTri = (a, b) => a.textContent.localeCompare(b.textContent, 'fr', { sensitivity: 'base', numeric: true });
+/* 6.19.3 : champ à <datalist> : même liste que le style de la Conception pendant la frappe (celle du moteur web, blanche, est coupée
+   tant que le champ a le focus : attribut list rangé dans data-lst). Choix = contenu du <datalist>, rempli par l'écran */
+const dlNames = i => {
+  const l = document.getElementById(i.dataset.lst || i.getAttribute('list') || '');
+  return l ? [...l.options].map(o => o.value) : [];
+};
+function fddOpen(i, gom, dl) {
+  /* select.ssel : style de la Conception (6.10.4) — même liste, filtrée à partir de 3 lettres, comme les
      autres autocomplétions */
   const s = i.parentNode.querySelector('select.fsel, select.ssel');
-  if (!s) return;
+  if (!s && !gom && !dl && !(FDD && FDD.i === i)) return;
+  if (gom) fddClose();
   if (!FDD || FDD.i !== i) {
     fddClose();
     const box = document.createElement('div');
@@ -1972,19 +1997,29 @@ function fddOpen(i) {
       if (o && FDD) fddPick(+o.dataset.k);
     });
     document.body.appendChild(box);
-    FDD = { i, s, box, k: -1, opts: [] };
+    FDD = { i, s, box, k: -1, opts: [], gom };
+    if (gom) FDD.y = i.getBoundingClientRect().top + window.scrollY;
+    if (!s) {
+      FDD.y = i.getBoundingClientRect().top + window.scrollY;
+      FDD.all = [...new Set(gom ? gomNames(i) : dlNames(i))].map(n => ({ textContent: n, value: n, style: {} }));
+      /* liste du moteur web coupée tant que celle-ci est ouverte (rendue par fddClose) */
+      FDD.list = i.getAttribute('list');
+      i.removeAttribute('list');
+    }
     i.setAttribute('aria-expanded', 'true');
   }
+  if (!s && !FDD.gom) FDD.all = [...new Set(dlNames(i))].map(n => ({ textContent: n, value: n, style: {} }));
   const v = nrm(i.value || ''),
-    m3 = s.classList.contains('ssel');
-  FDD.opts = [...s.options].filter(
-    o => o.textContent.trim() && (!v || (m3 && v.length < 3) || nrm(o.textContent).includes(v))
+    m3 = !s || s.classList.contains('ssel');
+  FDD.opts = (FDD.all || [...s.options]).filter(
+    o => o.textContent.trim() && (!v || (m3 && v.length < 3 && (s || FDD.gom)) || nrm(o.textContent).includes(v))
   ) /* 6.14.7 : option vide (filtre Style de la Bibliothèque) non proposée */;
-  if (m3 && v.length >= 3) FDD.opts = FDD.opts.slice(0, 15);
+  /* liste ouverte par la gomme : par ordre croissant de nom (« Auto » des polices reste en tête) */
+  if (FDD.gom) FDD.opts.sort((a, b) => (s && s.dataset.auto !== undefined ? (b.value === s.dataset.auto) - (a.value === s.dataset.auto) : 0) || gomTri(a, b));
   /* liste des styles : même taille de texte que le champ (les polices restent en 16 px pour voir leur dessin) */
   FDD.box.classList.toggle('sty', m3);
   FDD.box.style.fontSize = m3 ? getComputedStyle(i).fontSize : '';
-  FDD.k = FDD.opts.findIndex(o => o.value === s.value);
+  FDD.k = FDD.opts.findIndex(o => o.value === (s ? s.value : i.value));
   FDD.box.textContent = '';
   FDD.opts.forEach((o, k) => {
     const d = document.createElement('div');
@@ -1996,13 +2031,22 @@ function fddOpen(i) {
     if (o.style.fontFamily) d.style.fontFamily = o.style.fontFamily;
     FDD.box.appendChild(d);
   });
-  if (!FDD.opts.length) FDD.box.innerHTML = `<div class="fdv">${m3 ? 'Aucun style' : 'Aucune police'}</div>`;
+  if (!FDD.opts.length) FDD.box.innerHTML = `<div class="fdv">${!s ? 'Aucun choix' : m3 ? 'Aucun style' : 'Aucune police'}</div>`;
   const r = i.getBoundingClientRect();
   Object.assign(FDD.box.style, {
     left: r.left + window.scrollX + 'px',
     top: r.bottom + window.scrollY + 2 + 'px',
     minWidth: Math.max(r.width, 220) + 'px'
   });
+  /* au-dessus du champ quand la place manque dessous ; devant une boîte de dialogue */
+  if (FDD.gom || !s) {
+    const f = document.getElementById('foot'),
+      bas = f ? f.getBoundingClientRect().top : innerHeight,
+      h = FDD.box.offsetHeight;
+    if (r.bottom + 2 + h > bas && r.top > bas - r.bottom) FDD.box.style.top = Math.max(0, r.top - 2 - Math.min(h, r.top - 4)) + window.scrollY + 'px';
+    FDD.box.style.maxHeight = Math.min(340, Math.max(120, r.bottom + 2 + h > bas && r.top > bas - r.bottom ? r.top - 4 : bas - r.bottom - 6)) + 'px';
+    if (i.closest('.bcdlg')) FDD.box.style.zIndex = 10001;
+  }
   const on = FDD.box.querySelector('.fdo.on');
   if (on) on.scrollIntoView({ block: 'nearest' });
 }
@@ -2019,6 +2063,13 @@ function fddPick(k) {
   if (!o) return;
   const { i, s } = FDD;
   i.value = o.textContent;
+  if (!s) {
+    fddClose();
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    i.dispatchEvent(new Event('change', { bubbles: true }));
+    i.blur();
+    return;
+  }
   if (s.value !== o.value) {
     s.value = o.value;
     s.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2027,7 +2078,137 @@ function fddPick(k) {
   i.blur();
 }
 window.addEventListener('resize', fddClose);
-document.addEventListener('scroll', e => FDD && !FDD.box.contains(e.target) && fddClose(), true);
+document.addEventListener(
+  'scroll',
+  e => {
+    gomHide();
+    if (!FDD || FDD.box.contains(e.target)) return;
+    /* liste de la gomme : gardée si le champ n'a pas bougé dans la page (elle défile avec lui) */
+    if ((FDD.gom || !FDD.s) && Math.abs(FDD.i.getBoundingClientRect().top + window.scrollY - FDD.y) < 3) return;
+    fddClose();
+  },
+  true
+);
+/* ---------- gomme des listes à saisie (6.18.2) ----------
+   Au survol d'un champ à liste (autocomplétion), une gomme apparaît à l'intérieur, à droite ; le clic vide le champ et
+   déplie tous ses choix, par ordre croissant de nom. Un seul bouton, posé sur le champ survolé. */
+const GOMSEL = 'input[list], input[data-lst], input.fin, input.sin';
+let GOM = null;
+function gomHide() {
+  if (GOM) GOM.b.remove();
+  GOM = null;
+}
+function gomShow(i) {
+  if (GOM && GOM.i === i && GOM.b.isConnected) return;
+  gomHide();
+  const b = document.createElement('button'),
+    r = i.getBoundingClientRect(),
+    bg = getComputedStyle(i).backgroundColor,
+    chev = i.matches('.top .sin') ? 22 : 0; /* chevron du style de la Conception laissé visible */
+  b.type = 'button';
+  b.id = 'gom';
+  b.className = 'noprint';
+  b.tabIndex = -1;
+  b.title = 'Vider le champ';
+  b.innerHTML = ic('eraser');
+  Object.assign(b.style, {
+    left: r.right + window.scrollX - 25 - chev + 'px',
+    top: r.top + window.scrollY + 2 + 'px',
+    height: r.height - 4 + 'px',
+    backgroundColor: /^rgba\(.*, 0(\.\d+)?\)$|transparent/.test(bg) ? 'var(--p)' : bg
+  });
+  if (i.closest('.bcdlg')) b.style.zIndex = 10001;
+  b.addEventListener('mousedown', e => e.preventDefault());
+  b.addEventListener('click', e => {
+    e.stopPropagation();
+    gomClear(i);
+  });
+  document.body.appendChild(b);
+  GOM = { i, b };
+}
+function gomClear(i) {
+  const s = i.parentNode.querySelector('select.fsel, select.ssel'),
+    bf = i.dataset.bf;
+  fddClose();
+  i.value = '';
+  if (s) {
+    const v = s.classList.contains('fsel') ? s.dataset.auto : '';
+    if (![...s.options].some(o => o.value === v)) s.insertBefore(new Option('', ''), s.firstChild);
+    if (s.value !== v) {
+      s.value = v;
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  } else i.dispatchEvent(new Event('input', { bubbles: true }));
+  /* filtre Style de la Bibliothèque : l'écran vient d'être redessiné */
+  if (!i.isConnected && bf) i = document.querySelector(`input.sin[data-bf="${bf}"]`);
+  if (!i || !i.isConnected) return gomHide();
+  i.focus({ preventScroll: true });
+  i.value = '';
+  i.placeholder = i.dataset.ph ? tx(i.dataset.ph) : s ? '' : i.placeholder;
+  fddOpen(i, 1);
+}
+document.addEventListener('mouseover', e => {
+  const t = e.target;
+  if (GOM && GOM.b.contains(t)) return;
+  const i = t.closest && t.closest(GOMSEL);
+  if (i && !i.readOnly && !i.disabled) gomShow(i);
+  else if (!(GOM && FDD && t === GOM.i)) gomHide();
+});
+document.documentElement.addEventListener('mouseleave', gomHide);
+/* liste d'un champ à <datalist> ouverte par la gomme : saisie = filtre, flèches, Entrée, Échap (avant la boîte de
+   dialogue qui la contient, d'où l'écoute sur window) */
+const gomPlain = i => FDD && !FDD.s && FDD.i === i;
+/* 6.19.3 : liste d'un champ à <datalist>, à la frappe ou à la flèche bas ; rien à proposer = pas de liste */
+function dlOpen(i) {
+  if (!i.dataset || !i.dataset.lst || i.readOnly || i.disabled) return false;
+  const v = nrm(i.value || '');
+  if (!dlNames(i).some(n => nrm(n).includes(v))) {
+    if (gomPlain(i)) fddClose();
+    return false;
+  }
+  fddOpen(i, 0, 1);
+  return true;
+}
+document.addEventListener('focusin', e => {
+  const i = e.target,
+    l = i.tagName === 'INPUT' && i.getAttribute('list');
+  if (!l) return;
+  i.dataset.lst = l;
+  i.removeAttribute('list');
+});
+document.addEventListener('focusout', e => {
+  const i = e.target;
+  if (!i.dataset || !i.dataset.lst) return;
+  i.setAttribute('list', i.dataset.lst);
+  delete i.dataset.lst;
+});
+/* sur window : après les écrans, qui remplissent le <datalist> à la frappe */
+window.addEventListener('input', e => {
+  const i = e.target;
+  if (!i.dataset || !i.dataset.lst || (gomPlain(i) && FDD.gom)) return;
+  if (ACTAPE && i.value) dlOpen(i);
+  else if (gomPlain(i)) fddClose();
+});
+document.addEventListener('input', e => gomPlain(e.target) && FDD.gom && fddOpen(e.target));
+document.addEventListener('focusout', e => gomPlain(e.target) && fddClose());
+window.addEventListener(
+  'keydown',
+  e => {
+    if (!gomPlain(e.target)) {
+      if (e.key === 'ArrowDown' && dlOpen(e.target)) e.preventDefault();
+      return;
+    }
+    /* liste ouverte par la frappe : Entrée ne choisit que la ligne prise aux flèches, sinon elle valide la saisie */
+    if (e.key === 'Enter' && !FDD.gom && !FDD.moved) return fddClose();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') fddMove(e.key === 'ArrowDown' ? 1 : -1);
+    else if (e.key === 'Enter') FDD.k >= 0 ? fddPick(FDD.k) : FDD.opts.length === 1 ? fddPick(0) : fddClose();
+    else if (e.key === 'Escape') fddClose();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  },
+  true
+);
 document.addEventListener('focusin', e => {
   const i = e.target;
   if (!i || !i.classList || !i.classList.contains('fin')) return;

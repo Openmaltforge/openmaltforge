@@ -1,8 +1,9 @@
-# OpenMaltForge v6.17.1
+# OpenMaltForge v6.19.6
 
 Application de bureau de conception de recettes de bière : un binaire Go unique qui embarque l'interface
-(JavaScript sans framework) et gère la base SQLite, affichée dans une fenêtre d'application Chromium
-(Edge, Chrome, Chromium ou Brave).
+(JavaScript sans framework) et gère la base SQLite, affichée dans sa propre fenêtre par le moteur
+web du système : WebKitGTK (Linux), WKWebView (macOS), WebView2 (Windows). Si ce moteur manque, elle s'ouvre dans une
+fenêtre d'application Chromium (Edge, Chrome, Chromium ou Brave).
 
 ## Démarrage
 
@@ -20,7 +21,8 @@ Les modifications sont écrites dans la base par le bouton « Sauvegarder » ou 
 (réglable dans Paramètres › Réglages).
 
 Options : `--no-browser` (serveur seul, affiche l'adresse), `--port <n>`, `--dossier <chemin>` (ou variable
-`OPENMALTFORGE_DIR`), `--version`. Variable `OPENMALTFORGE_BROWSER` : navigateur à utiliser.
+`OPENMALTFORGE_DIR`), `--version`. Variable `OPENMALTFORGE_BROWSER` : navigateur à utiliser à la place
+du moteur du système.
 
 ## Contenu
 
@@ -28,7 +30,8 @@ Options : `--no-browser` (serveur seul, affiche l'adresse), `--port <n>`, `--dos
 - `internal/db/` : ouverture de la base (`modernc.org/sqlite`, Go pur), migrations versionnées (`PRAGMA user_version`).
 - `internal/store/` : conversion base SQLite ↔ état JSON de l'application.
 - `internal/server/` : serveur local (127.0.0.1) et API `/api/etat`, `/api/info`, `/api/export`, `/api/import`.
-- `internal/desktop/` : fenêtre Chromium, entrée de menu et icônes Linux.
+- `internal/fenetre/` : fenêtre du moteur web du système, sans CGO (`purego`, Apache 2.0 ; `go-webview2`, MIT).
+- `internal/desktop/` : fenêtre Chromium (à défaut), entrée de menu et icônes Linux.
 - `web/` : interface embarquée (`index.html`, `css/`, `js/`, `lib/`).
 - `packaging/deb/`, `scripts/build.sh` : construction des livrables dans `bin/<version>/` (icône à part dans
   `bin/<version>/icone/`).

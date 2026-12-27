@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -57,4 +58,17 @@ func Alert(msg string) {
 			return
 		}
 	}
+}
+
+// Downloads renvoie le dossier Téléchargements de l'utilisateur.
+func Downloads() string {
+	h, _ := os.UserHomeDir()
+	if runtime.GOOS != "darwin" {
+		if b, err := exec.Command("xdg-user-dir", "DOWNLOAD").Output(); err == nil {
+			if d := strings.TrimSpace(string(b)); filepath.IsAbs(d) {
+				return d
+			}
+		}
+	}
+	return filepath.Join(h, "Downloads")
 }

@@ -20,10 +20,16 @@
   <string>@VERSION@</string>
   <key>LSMinimumSystemVersion</key>
   <string>11.0</string>
-  <!-- programme sans fenêtre propre : la fenêtre est celle du navigateur Chromium (--app) -->
+  <!-- l'icône du Dock est ajoutée au lancement par la fenêtre WebKit ; à défaut (navigateur), pas d'icône en double -->
   <key>LSUIElement</key>
   <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <!-- la page est servie par le programme lui-même (http://localhost) -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
 </dict>
 </plist>

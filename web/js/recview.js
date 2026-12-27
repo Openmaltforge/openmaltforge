@@ -22,7 +22,7 @@ function rvRows(R, c) {
   );
   const ings = (R.ings || []).map(
     x =>
-      `<tr><td>${hh(x.n)}${miss('ings', bxIngBase(x.n))}</td><td class="r">${x.g === '' || x.g == null ? '–' : gF(x.g, 1)}</td></tr>`
+      `<tr><td>${hh(x.n)}${miss('ings', find('ings', x.n) ? x.n : bxIngBase(x.n))}</td><td class="r">${x.g === '' || x.g == null ? '–' : gF(x.g, 1)}</td></tr>`
   );
   coldFix(R);
   const mash = (R.mash || [])

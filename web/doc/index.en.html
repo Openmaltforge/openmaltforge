@@ -245,6 +245,7 @@
         <a class="s" href="#c-orga">Sensory analysis</a>
         <a href="#bases">Ingredient databases</a>
         <a class="s" href="#b-filtres">Filters</a>
+        <a href="#equipement">Equipment</a>
         <a href="#html">HTML rendering</a>
         <a href="#etiquettes">Labels</a>
         <a href="#feuille">Brew sheet</a>
@@ -268,11 +269,12 @@
           <li><b>macOS</b>: unzip <code>OpenMaltForge_&lt;version&gt;_macos.zip</code> (a single application for every Mac, Apple Silicon and Intel), drag <code>OpenMaltForge.app</code> into Applications; on first launch, right-click the application then “Open” (application not signed by Apple).</li>
         </ul>
         <p>
-          OpenMaltForge opens in its own window (engine of the Chrome, Chromium, Edge or Brave browser installed on the computer).
+          OpenMaltForge opens in its own window, displayed by the system’s web engine: WebKitGTK on Linux, WebKit on macOS, WebView2 on Windows. If this engine is missing, it opens with the Chrome, Chromium, Edge or Brave browser installed on the computer.
           All the data is stored in a single file: <code>~/OpenMaltForge/openmaltforge.sqlite</code> (home folder, <code>OpenMaltForge</code>
           sub-folder). On first launch, the OpenBrew database (<code>~/OpenBrew/openbrew.sqlite</code>) is taken over
           automatically; the old file is not modified.
         </p>
+        <p>The window has no title bar: the <b>minimize</b>, <b>maximize</b> and <b>close</b> buttons are in the header (on the right on Linux and Windows, on the left on macOS). Drag an empty area of the header to move the window, double-click it to maximize, drag an edge to resize. Exported files are saved in the <b>Downloads</b> folder.</p>
         <p>OpenMaltForge always opens on the <b>Design</b> screen.</p>
         <p>A new database is filled with the starter data: malts, hops, yeasts, BJCP 2021 styles, waters, ingredients, fonts.</p>
 
@@ -282,12 +284,13 @@
           <figcaption>Header: screen menu, “Save” button, database indicator, light / dark switch and documentation.</figcaption>
         </figure>
         <ul>
-          <li><b>Menu</b> (<b>☰</b> button at the top left, which opens the list of screens, each preceded by its icon; it closes when you pick a screen or click elsewhere): Design, Library, the databases (Malts, Hops, Yeasts, Waters, Styles, Ingredients, Consumables), HTML, Labels, Brew sheet, Settings, then <b>Documentation</b> (open book), which shows this page.</li>
+          <li><b>Menu</b> (<b>☰</b> button at the top left, which opens the list of screens, each preceded by its icon; it closes when you pick a screen or click elsewhere): Design, Library, the databases (Malts, Hops, Yeasts, Waters, Styles, Ingredients, Consumables), Equipment, HTML, Labels, Brew sheet, Settings, then <b>Documentation</b> (open book), which shows this page.</li>
           <li><b>Small screens</b> (tablet, phone, narrow window): the display adapts to the width; large tables scroll horizontally within their section.</li>
           <li><b>Save</b> (yellow button with a floppy disk, no text; tooltip “Save the data”; on the right of the header with the database indicator and the Ko-fi button, just before the theme switch): immediately writes all the data to the database. An automatic save also takes place (every 5 minutes by default, adjustable in Settings › General settings).</li>
           <li><b>“Database: openmaltforge” indicator</b> (name of the open database, without “.sqlite”): green when everything is saved. If there is a problem (program closed, write refused), an orange warning appears; a click retries the save.</li>
           <li><b>Notification area</b> (under the menu): temporary messages in green (save, calculation), errors in red, persistent warnings in orange (for example a mash ratio too high for the tun). Several messages are shown side by side.</li>
           <li><b>Theme</b>: the sun / moon switch, top right, toggles between the dark and light themes; the choice is remembered.</li>
+          <li><b>List eraser</b>: when the pointer is over a field with a list you can type in (malt, hop, yeast, ingredient, water, style, font, filters…), on every screen, an eraser appears inside the field, on the right. A click clears the field and opens the list of all choices, in ascending order of name; a few letters filter it, arrows and <kbd>Enter</kbd> or a click choose, <kbd>Esc</kbd> closes it.</li>
           <li><b>Buy me a coffee</b>: the Ko-fi button, just after the database name, opens OpenMaltForge’s Ko-fi page in your usual browser, to support the project with a donation.</li>
           <li><b>Footer</b>: licence (GNU GPL v3, click to read the text) and version number; always visible at the bottom of the window.</li>
         </ul>
@@ -464,15 +467,15 @@
           <li><b>Icons at the end of the row</b>: eye (read-only recipe sheet, with “Open in the design screen”, or “Copy to edit” for an imported recipe), pencil, copy (creates “Name (copy)” and opens it in the Design screen), ↻ (incomplete imported recipe), Export, email and cross. Clicking a row highlights it.</li>
           <li><b>Pencil</b>: opens the recipe in the Design screen. <b>Cross</b>: deletes it (after confirmation), straight away in the database; if it is the recipe open in the Design screen, a new recipe replaces it there.</li>
           <li>Columns: name, brewer, achieved (green tick: at least one batch), style, OG, FG, IBU, EBC, ABV, malts, hops, yeasts; a row of filters and sorting by clicking the header. The eraser button clears all the filters.</li>
-          <li><b>Card view</b>: display as cards; the <b>OpenMaltForge mug</b> takes the colour of the beer. The <b>portrait / landscape</b> switch (same design as the theme switch, with portrait and landscape icons), next to the view button, shows the cards in width: the mug on the left, the same values on the right, the icons at the top (choice remembered). When the window is too narrow for a landscape card (under 520 px), cards are always shown in portrait and the switch disappears; your choice comes back as soon as the width allows. A <b>click on a card</b> opens the recipe sheet (read-only); the <b>pencil ✎</b>, among the icons that appear when hovering over the card, opens it in Design. The fields of the cards are read-only.</li>
+          <li><b>Card view</b>: display as cards; the <b>OpenMaltForge mug</b> takes the colour of the beer. The <b>portrait / landscape</b> switch (same design as the theme switch, with portrait and landscape icons), next to the view button, shows the cards in width: the mug on the left, the same values on the right, the icons at the top (choice remembered). When the window is too narrow for a landscape card (under 520 px), cards are always shown in portrait and the switch disappears; your choice comes back as soon as the width allows. A <b>click on a card</b> opens the recipe sheet (read-only); the <b>pencil ✎</b>, among the icons that appear when hovering over the card, opens it in Design. The fields of the cards are read-only. Cards are loaded 30 at a time as you scroll.</li>
           <li><b>Brew number</b>: <code>year#rank</code> (e.g. <code>2026#12</code>), see <a href="#brassins">Batches</a>. It appears on labels and in the HTML.</li>
         </ul>
         <h3 id="bi-import">Importing a recipe</h3>
         <ol>
-          <li>In the Library, click <b>Import beer.xml</b> (BeerXML 1.0 file, exported by BeerSmith, Brewfather, Brewer’s Friend…) or <b>Import PDF</b> (printout of a Brewfather recipe, BeerSmith PDF export). Several files can be chosen at once.</li>
-          <li><b>Brewer name</b> (beer.xml): if it is not given in the file, a box asks for it (list of known brewers); “Skip” leaves it empty (“-”).</li>
-          <li><b>Style</b> (beer.xml, PDF): a style not found in the BJCP styles (after looking for a close name) becomes <b>34C Experimental Beer</b>.</li>
-          <li><b>Ingredient matching</b>: for each ingredient missing from the database under that name, choose the matching ingredient (type a few letters to filter). A field left empty keeps the ingredient as plain text in the recipe and adds it to the “To look up” list (Settings).</li>
+          <li>In the Library, click <b>Import</b> and choose one or more files: OpenMaltForge recognises the format from their content — <b>beerXML</b> (BeerXML 1.0, exported by BeerSmith, Brewfather, Brewer’s Friend…), <b>BeerJSON</b> (BeerJSON 1.0) or <b>PDF</b> (printout of a Brewfather recipe, BeerSmith PDF export). A file in any other format is reported in a window and is not imported.</li>
+          <li><b>Brewer name</b> (beerXML, BeerJSON): if it is not given in the file, a box asks for it (list of known brewers); “Skip” leaves it empty (“-”).</li>
+          <li><b>Style</b> (beerXML, BeerJSON, PDF): a style not found in the BJCP styles (after looking for a close name) becomes <b>34C Experimental Beer</b>.</li>
+          <li><b>Ingredient matching</b>: for each ingredient missing from the database under that name, choose the matching ingredient (type a few letters to filter). A field left empty keeps the ingredient as plain text in the recipe and adds it to the “To look up” list (Settings). Before that, a <b>matching table</b> links by itself the miscellaneous ingredients (salts, acids, sugars, spices, finings…) written in another language or under another name: “Chlorure de calcium” is recognised as “Calcium Chloride”, “Sel d’Epsom” as “Epsom Salt”, “Milk Sugar” as “Lactose”, if the ingredient exists in your database. It covers French, English, Spanish, Italian and Portuguese.</li>
           <li>The recipe appears in the library, <b>read-only</b> (padlock): the eye views it; to change it, copy it (copy button), the copy opens in the Design screen. Importing the same file again replaces the recipe instead of duplicating it.</li>
         </ol>
         <h3 id="bi-rel"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-label="↻"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg> button: completing an imported recipe</h3>
@@ -544,6 +547,7 @@
         </figure>
         <ul>
           <li>A row of <b>filters</b> under the headers (see <a href="#b-filtres">Filters</a> below); sorting by clicking the header; <b>pagination</b> by 15 rows.</li>
+          <li><b>Malts, Hops, Yeasts</b>: rows with a positive stock are always at the top of the list, in bold, whatever the sort order.</li>
           <li>At the end of the row: <b>pencil</b> (edit the row, read-only otherwise), <b>duplicate</b>, <b>cart</b> (shopping list), <b>cross</b> (delete). The <b>＋</b> in the header adds a row, always visible even when a filter is active; if you change screen without clicking <b>OK</b>, it is deleted.</li>
           <li><b>Export CSV</b>, <b>Paste CSV</b> (import rows from a spreadsheet) and <b>Clear all</b>.</li>
           <li>Aroma notes on a scale of 0 to 5; malts, hops and yeasts can be compared on a radar (up to 5 names).</li>
@@ -580,6 +584,20 @@
           <img src="img/en/eaux.jpg" alt="Waters database" />
           <figcaption>Waters: ion profiles, price per litre and stock (tap waters and mineral waters; only mineral waters have a cart).</figcaption>
         </figure>
+
+        <h2 id="equipement">Equipment</h2>
+        <p>The <b>Equipment</b> menu (☰, after Consumables) stores the <b>losses, volumes and efficiency</b> of each system. The <b>active equipment</b> (yellow star, always at the top of the list, shown in the title) feeds every calculation: water quantities, Process, OG, IBU, brew sheet.</p>
+        <figure>
+          <img src="img/en/equipement.jpg" alt="Equipment" />
+          <figcaption>Equipment: one row per system; the yellow star marks the active equipment.</figcaption>
+        </figure>
+        <ul>
+          <li><b>Choosing your equipment</b>: click the <b>star</b> at the end of the row: it turns yellow (only one in the list), the equipment moves to the top and the calculations are redone at once. Its mash ratio becomes that of the current recipe. The <b>pencil</b> edits a value, <b>duplicate</b> lets you adapt a model without losing the original. The active equipment cannot be deleted.</li>
+          <li><b>Initial values</b>: a modified row shows two circling arrows at its end; one click, after confirmation, restores the values from before the first change. For a supplied model, these are the original ones.</li>
+          <li><b>Models supplied</b>: 110 systems from about thirty manufacturers (Grainfather, BrewZilla, Braumeister, Brew Monk, Brewtools, EZbrew, Anvil, Spike, SS Brewtech…). They are starting values, to be adjusted to your setup. On first opening, your previous equipment settings become the active equipment: the calculations do not change.</li>
+          <li><b>Columns</b>: batch volume (for information), efficiency, maximum mash volume (water + malt: a warning shows when it is reached), dead space under the basket, mash tun losses, boil-off, trub / chiller losses, losses at the bottom of the fermenter, grain absorption, mash ratio (applied to each new recipe).</li>
+          <li><b>Empty box</b>: an empty loss counts as 0, an empty maximum volume is not checked, an empty grain absorption takes the default value (0.825 L/kg). Mash tun losses add a step to the Process. A value entered by hand in the Process takes precedence over the equipment’s.</li>
+        </ul>
 
         <h2 id="html">HTML rendering</h2>
         <figure>
@@ -661,17 +679,13 @@
 
         <h2 id="parametres">Settings</h2>
         <figure>
-          <img src="img/en/parametres-equipement.jpg" alt="Equipment and process" />
-          <figcaption>Equipment &amp; process: characteristics of the equipment, then the “Default values” subsection.</figcaption>
-        </figure>
-        <figure>
           <img src="img/en/parametres-process.jpg" alt="Process" />
           <figcaption>Process: phases and steps edited with the pencil, gravity calculated on every row.</figcaption>
         </figure>
         <ul>
-          <li><b>Equipment &amp; process</b>: equipment name, <b>maximum mash volume</b> (a red field and a warning show when mash water + malt reach it), mash efficiency, <b>dead volume under the basket</b> and <b>hourly evaporation rate</b>; <b>Default values</b>: heating, target OG and IBU, mash ratio (applied to each new recipe; the boil time is set in the Mash rests of the Design screen). The volume to bottle and the recipe’s mash ratio are entered on the Design screen.</li>
+          <li><b>Default values</b>: heating, target OG and IBU (applied to each new recipe; the boil time is set in the Mash rests of the Design screen). The name, volumes, efficiency, evaporation and losses of the system are set on the <a href="#equipement">Equipment</a> screen. The volume to bottle and the recipe’s mash ratio are entered on the Design screen.</li>
           <li><b>Process</b>: the process in phases (by default: Mashing; Sparging &amp; Boil; Fermentation &amp; Bottling), step by step, with the volume and the gravity calculated on every row. <b>＋ Phase</b> adds a phase, <b>＋</b> (at the head of the columns) adds a step to the phase; the <b>pencil</b> at the end of each row makes the phase name, or the step name, losses and additions, editable (<b>OK</b> or Enter to confirm); ▲ ▼ move a step (at the edge of a phase it moves into the neighbouring phase) or a phase; ✕ deletes (a phase that contains steps asks for confirmation). An empty box takes the automatic value from the Settings. The OG row ends the cooling phase (“Wort contraction” step), otherwise the phase before fermentation, the FG row ends the last phase. Before the <b>wort contraction on cooling</b>, volumes are measured hot: the gravity (read on a cooled sample) is calculated on the equivalent cold volume, so the contraction does not change the gravity. <b>↺ default</b> returns to the original process. The <b>Sugar addition</b> step (with the grams of sugar) appears when the recipe contains a sugar added in the boil or at the end of boil (first placed in phase 2, before the boil); it moves and is edited like the others but cannot be deleted, and is hidden without sugar while keeping its place. Gravities before this step do not include that sugar. The <b>total water volume</b> adds up all the Process “Additions” (mash, dead volume, sparge, priming, custom additions). The <b>initial water temperature</b> (used for electricity) is the last row of the volumes table, under the Process.</li>
-          <li><b>Brewing settings</b>: a single list, in this order: maximum stainless fermenter volume, loss at the bottom of the fermenter, crushed dry malt displacement, water retention by the grains, grain potential (calculated from the malts, read-only) and <b>grain absorption</b> (L/kg); an empty box takes the automatic value. The other values are set where they are used: Design (grains, ratio, volume to bottle, boil time), Process (trub, contraction, priming) and Equipment &amp; process.</li>
+          <li><b>Brewing settings</b>: a single list, in this order: maximum stainless fermenter volume, crushed dry malt displacement and grain potential (calculated from the malts, read-only); an empty box takes the automatic value. The other values are set where they are used: Design (grains, ratio, volume to bottle, boil time), Process (contraction, priming) and Equipment (losses, absorption, evaporation).</li>
           <li><b>Electricity needs</b>: power and duration of each item, kWh and cost. The “Sparge water heating (12 → 78 °C)” label uses the <b>initial water temperature</b> (Process) and the sparge step temperature: it changes with them.</li>
           <li><b>Calculation formulas</b>: <b>IBU formula</b> — Tinseth (default), Rager, Garetz (gravity and hopping-rate corrections) or Daniels (pellet utilisation table); <b>colour formula</b> — Morey (default, SRM = 1.4922 × MCU<sup>0.6859</sup>), Daniels (0.2 × MCU + 8.4) or Mosher (0.3 × MCU + 4.7); <b>FG based on mash temperature</b> switch (on): the yeast attenuation loses 1 point per °C above 66 °C and gains 1 below (5 points at most), from the average of the steps between 60 and 75 °C weighted by their time. These settings apply to all recipes. Formulas are chosen with buttons, like the units; the chosen formula is shown in brackets in Design, in the hops “IBU” header and after “Beer colour”.</li>
           <li><b>Hop utilisation coefficients</b>: First Wort, Boil and Dry hop, applied to the IBUs and set by the brewer; defaults First Wort = 1.10, Boil = 1, Dry hop = 0. Whirlpool and Hopstand depend on the temperature entered on each hop.</li>
@@ -679,12 +693,12 @@
           <li><b>Fonts</b>: Google Fonts stored in the database; <b>Import</b> (several files at once), filter, preview on hover. The interface fonts, marked with a padlock, cannot be deleted; when another font is deleted, a dialog offers a replacement font.</li>
           <li><b>Contact me</b>: the developer’s address, <code>openmaltforge@pm.me</code> (click = new message in your mail application, <b>Copy</b> = address to the clipboard), for a question, an idea or a problem.</li>
           <li><b>Units</b>: one button per quantity: gravity (SG or Plato), colour (EBC or SRM), temperature (°C or °F), volume (litre, US gallon or imperial gallon), weight (kg or pound) and carbonation (CO₂ volumes or g/L). The chosen unit applies to display and input on every screen; the database always keeps metric units (SG, EBC, °C, L, kg…), so changing the unit never alters any data. In pounds, grams (hops, ingredients, minerals, sugar) become ounces and prices are per lb / oz; per-kg quantities (mash ratio, grain displacement, retention, absorption) follow volume and weight (e.g. gal/lb). Last row, <b>Currency</b>: the currency symbol (“€” by default; empty field = “€”), shown on every screen (costs, prices, shopping list, electricity); amounts are not converted.</li>
-          <li><b>To look up</b> (only shown when needed): ingredients found during an import (Brewfather / BeerSmith PDF) that are missing from the database. Each ingredient is a chip (its cross removes it; <b>Clear all</b> empties the list); an ingredient disappears by itself as soon as it exists in the database. <b>How the prompt is generated</b>: the text shown is built automatically, in the interface language (it is regenerated when you change language):
+          <li><b>To look up</b>: ingredients missing from the database, found during an import (Brewfather / BeerSmith PDF) or requested by you: choose the type (malt, hop, yeast, ingredient), type the name, then <b>Add</b> (or Enter); a name already in the database or in the list is refused. For a malt, give the <b>maltster</b> in brackets after the name, for example <code>Pilsner (Weyermann)</code>: the prompt then asks for the malt from that maltster, to be placed in the “maltier” column. Each ingredient is a chip (its cross removes it; <b>Clear all</b> empties the list shown); an ingredient disappears by itself as soon as it exists in the database. When the list holds both your requests and imported ingredients, two buttons, <b>My requests</b> (shown first) and <b>Imported ingredients</b>, choose the list shown; each has its own prompt. An imported ingredient that you request moves to your requests. <b>How the prompt is generated</b>: the text shown is built automatically, in the interface language (it is regenerated when you change language):
             <ul>
               <li>an introduction that states the task (look up each ingredient’s data on the Internet and produce CSV files);</li>
-              <li>one section per category concerned (malts, hops, yeasts, miscellaneous ingredients), with the expected CSV file name (<code>malts_nouveaux.csv</code>, <code>houblons_nouveaux.csv</code>, <code>levures_nouvelles.csv</code>, <code>ingredients_nouveaux.csv</code>) and the list of ingredients, each with the data found in the imported recipe and the recipes where it appears;</li>
               <li>the common CSV rules (UTF-8 encoding, semicolon separator, decimal comma…);</li>
-              <li>for each file: the exact column headers of your database, the meaning of each column (units, aroma scales from 0 to 5…) and an example line taken from your database to show the format.</li>
+              <li>for each file: the exact column headers of your database, the meaning of each column (units, aroma scales from 0 to 5…) and an example line taken from your database to show the format;</li>
+              <li>one section per category concerned (malts, hops, yeasts, miscellaneous ingredients), with the expected CSV file name (<code>malts_nouveaux.csv</code>, <code>houblons_nouveaux.csv</code>, <code>levures_nouvelles.csv</code>, <code>ingredients_nouveaux.csv</code>) and the list of ingredients, each with the data found in the imported recipe and the recipes where it appears.</li>
             </ul>
             The <b>Copy the prompt</b> button copies it: paste it into an AI with web access, then paste the CSV files you get into the Malts, Hops, Yeasts and Ingredients screens (“Paste CSV”).</li>
         </ul>

@@ -313,6 +313,8 @@ Romarin|Herbe|0.5|Fin d'ébullition|0
 Coriandre (graines)|Épice|1|Fin d'ébullition|0
 Zeste Yuzu|Agrume|1|Whirlpool|0
 Zeste d'orange amère|Agrume|1|Fin d'ébullition|0
+Zeste d'orange douce|Agrume|1|Fin d'ébullition|0
+Bourgeons d'épicéa|Herbe|5|Fin d'ébullition|0
 Irish Moss|Clarifiant|0.3|15 min fin d'ébullition|0
 Protafloc|Clarifiant|0.3|15 min fin d'ébullition|0
 Gypse|Sel de brassage|0.5|Empâtage|0

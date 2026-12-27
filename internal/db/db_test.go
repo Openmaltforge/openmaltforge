@@ -290,6 +290,19 @@ func TestBrassinsStructure3(t *testing.T) {
 	}
 }
 
+// Base en structure 4 (OpenMaltForge 6.16 à 6.18.3) : la migration 5 ajoute la table equipements, vide.
+func TestEquipementsStructure4(t *testing.T) {
+	d, _ := open(t)
+	exec(t, d, `create table malt(id integer primary key)`, `pragma user_version = 4`)
+	if _, err := Migrate(d, ""); err != nil {
+		t.Fatal(err)
+	}
+	cols, err := columns2(d, "equipements")
+	if err != nil || !cols["rendement"] || !cols["pertes_trub_l"] || !cols["actif"] {
+		t.Errorf("table equipements : %v %v", cols, err)
+	}
+}
+
 func columns2(d *sql.DB, table string) (map[string]bool, error) {
 	tx, err := d.Begin()
 	if err != nil {

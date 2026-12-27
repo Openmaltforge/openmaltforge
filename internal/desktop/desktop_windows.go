@@ -41,3 +41,6 @@ func Alert(msg string) {
 	m, _ := syscall.UTF16PtrFromString(msg)
 	u.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x10)
 }
+
+// Downloads : sans objet sous Windows (WebView2 enregistre lui-même les fichiers).
+func Downloads() string { return "" }

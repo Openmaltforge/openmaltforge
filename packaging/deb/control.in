@@ -6,10 +6,12 @@ Architecture: amd64
 Maintainer: OpenMaltForge <openmaltforge@pm.me>
 Replaces: brewcraft, openbrew
 Conflicts: brewcraft, openbrew
-Recommends: google-chrome-stable | chromium | chromium-browser | brave-browser
+Depends: libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37
+Recommends: gstreamer1.0-plugins-good
+Suggests: chromium | google-chrome-stable | brave-browser
 Description: OpenMaltForge - feuille de calcul de brassage
  Application de bureau de conception de recettes de bière, base SQLite
  embarquée (~/OpenMaltForge/openmaltforge.sqlite). Fenêtre autonome (moteur
- Chromium du système). Nouveau nom d'OpenBrew (ex-BrewCraft) : remplace les
+ WebKitGTK du système). Nouveau nom d'OpenBrew (ex-BrewCraft) : remplace les
  paquets openbrew et brewcraft ; la base ~/OpenBrew/openbrew.sqlite (sinon
  ~/BrewCraft/brewcraft.sqlite) est reprise au premier lancement.

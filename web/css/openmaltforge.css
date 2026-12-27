@@ -794,6 +794,26 @@ header {
   z-index: 100;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
+/* 6.18.3 : ombre bien visible sous l'en-tête de l'application */
+body > header {
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.75);
+}
+:root.light body > header {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+/* 6.19.3 : même ombre au-dessus du pied de page */
+#foot {
+  box-shadow: 0 -5px 14px rgba(0, 0, 0, 0.75);
+}
+:root.light #foot {
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.35);
+}
+@media print {
+  body > header,
+  #foot {
+    box-shadow: none !important;
+  }
+}
 @media print {
   header {
     position: static;
@@ -2704,6 +2724,28 @@ input.cv,
   padding: 4px 12px;
   color: var(--m);
 }
+/* gomme des listes à saisie (6.18.2) : posée sur le champ survolé, à l'intérieur, à droite */
+#gom {
+  position: absolute;
+  z-index: 999;
+  width: 23px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 3px;
+  color: var(--t);
+  cursor: pointer;
+}
+#gom:hover {
+  color: var(--y);
+}
+#gom svg {
+  width: 15px;
+  height: 15px;
+}
 .fdd.sty .fdo {
   font-size: inherit;
   padding: 3px 10px;
@@ -4310,6 +4352,16 @@ table.lib input.fi {
   font-size: 12px;
   line-height: 1.45;
 }
+#arpanel .aradd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+#arname {
+  flex: 0 1 280px;
+  min-width: 140px;
+}
 .archips {
   display: flex;
   flex-wrap: wrap;
@@ -5124,14 +5176,14 @@ td.xc button.cart[hidden] {
   margin-left: 0;
 }
 /* Paramètres › Unités */
-:is(#unitsp, #formp) .useg {
+:is(#unitsp, #formp, #arpanel) .useg {
   display: inline-flex;
   margin-left: auto;
   border: 1px solid var(--b);
   border-radius: 6px;
   overflow: hidden;
 }
-:is(#unitsp, #formp) .useg button {
+:is(#unitsp, #formp, #arpanel) .useg button {
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -5140,10 +5192,10 @@ td.xc button.cart[hidden] {
   font-weight: 600;
   cursor: pointer;
 }
-:is(#unitsp, #formp) .useg button + button {
+:is(#unitsp, #formp, #arpanel) .useg button + button {
   border-left: 1px solid var(--b);
 }
-:is(#unitsp, #formp) .useg button.on {
+:is(#unitsp, #formp, #arpanel) .useg button.on {
   background: var(--y);
   color: #222;
 }
@@ -5153,6 +5205,9 @@ td.xc button.cart[hidden] {
   gap: 10px;
   padding: 5px 2px;
   border-top: 1px solid var(--b);
+}
+#arpanel .useg {
+  margin: 0 0 8px;
 }
 /* 6.15.8 : pas de trait au-dessus de la première ligne (le titre a déjà le sien) */
 :is(#unitsp, #formp) h3 + .urow {
@@ -7212,3 +7267,16 @@ body:has(#brrunv:not([hidden])) #foot {
   font-weight: 600;
   padding: 6px 16px;
 }
+
+/* 6.18.4 : écran Équipement : en-têtes sur plusieurs lignes, équipement actif (coche verte, nom en gras) */
+table.db th[data-sort='cmax'], table.db th[data-sort='mort'], table.db th[data-sort='pcuve'], table.db th[data-sort='trub'],
+table.db th[data-sort='pferm'], table.db th[data-sort='evap'], table.db th[data-sort='vol'], table.db th[data-sort='eff'],
+table.db th[data-sort='ret'], table.db th[data-sort='ratio'] { white-space: normal; }
+table.db td.act button.eqa { background: none; border: 0; padding: 0 4px; cursor: pointer; color: var(--m); }
+table.db td.act button.eqa.on { color: #ffd60a; cursor: default; }
+table.db td.act button:is(.eqa, .eqr) svg { width: 16px; height: 16px; }
+table.db td.act button.eqa.on svg { fill: currentColor; }
+:root.light table.db td.act button.eqa.on { color: #f2b600; }
+table.db td.act button.eqr { background: none; border: 0; padding: 0 4px; cursor: pointer; color: var(--t); }
+table.db tr.eqon > td:first-child > input { font-weight: 600; }
+table.db tr.stk > td > input { font-weight: 700; }

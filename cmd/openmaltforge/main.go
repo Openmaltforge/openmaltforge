@@ -1,5 +1,6 @@
 // OpenMaltForge — application de bureau : serveur local (127.0.0.1) qui sert l'interface embarquée et
-// gère la base SQLite, affichée dans une fenêtre Chromium en mode application.
+// gère la base SQLite, affichée dans une fenêtre du moteur web du système (WebKit, WebView2) ou, à défaut, dans une
+// fenêtre Chromium en mode application.
 //
 //	openmaltforge                     ouvre la fenêtre
 //	openmaltforge --no-browser        serveur seul (affiche l'adresse) — utilisé par les tests
@@ -17,10 +18,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"openmaltforge/internal/config"
 	"openmaltforge/internal/desktop"
+	"openmaltforge/internal/fenetre"
 	"openmaltforge/internal/server"
 	"openmaltforge/web"
 )
@@ -110,13 +113,22 @@ func main() {
 		}
 		return
 	}
+	srv.Precharge()
 	go hs.Serve(ln)
 	if desktop.InstallDesktop() {
 		time.Sleep(1500 * time.Millisecond) // laisse le bureau repérer la nouvelle entrée de menu
 	}
+	/* 6.18.0 : fenêtre du moteur web du système ; navigateur s'il manque, ou si OPENMALTFORGE_BROWSER en impose un */
+	if os.Getenv("OPENMALTFORGE_BROWSER") == "" {
+		server.PdfMoteur, server.Telechargements = fenetre.PDF, desktop.Downloads()
+		if err := fenetre.Ouvrir(fenetre.Options{URL: appURL, Dir: *dir, Titre: "OpenMaltForge"}); err == nil {
+			return
+		}
+		server.PdfMoteur, server.Telechargements = nil, ""
+	}
 	b := desktop.FindBrowser()
 	if b == "" {
-		fail("Aucun navigateur Chromium (Microsoft Edge, Google Chrome, Chromium ou Brave) n'a été trouvé. Installez l'un d'eux puis relancez OpenMaltForge.")
+		fail(messageSansMoteur())
 	}
 	t0 := time.Now()
 	srv.TouchPing()
@@ -133,4 +145,16 @@ func main() {
 	for time.Since(srv.LastPing()) < server.PingTimeout {
 		time.Sleep(time.Second)
 	}
+}
+
+// messageSansMoteur : ni moteur web du système, ni navigateur Chromium.
+func messageSansMoteur() string {
+	m := "WebKit"
+	switch runtime.GOOS {
+	case "linux":
+		m = "WebKitGTK (paquet libwebkit2gtk-4.1-0)"
+	case "windows":
+		m = "Microsoft Edge WebView2"
+	}
+	return "Aucun moteur d'affichage trouvé. Installez " + m + ", ou l'un de ces navigateurs : Microsoft Edge, Google Chrome, Chromium ou Brave, puis relancez OpenMaltForge."
 }

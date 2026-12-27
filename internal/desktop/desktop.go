@@ -103,3 +103,20 @@ func InstallDesktop() bool {
 	}
 	return true
 }
+
+// IconFile écrit l'icône de l'application (256 px) dans le dossier de données et renvoie son chemin ("" en cas d'échec) :
+// icône de la fenêtre, quel que soit le thème d'icônes du bureau.
+func IconFile(dir string) string {
+	f := filepath.Join(dir, ".icone.png")
+	b, err := iconFiles.ReadFile("icons/icon256.png")
+	if err != nil {
+		return ""
+	}
+	if old, err := os.ReadFile(f); err == nil && len(old) == len(b) {
+		return f
+	}
+	if os.WriteFile(f, b, 0o644) != nil {
+		return ""
+	}
+	return f
+}

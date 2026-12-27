@@ -27,7 +27,7 @@ func newDB(t *testing.T) *sql.DB {
 const sample = `{"malts":[{"name":"Pilsen","maltier":"Dingemans","ebc":3.5,"potentiel":308,"prix_kg":1.9e0},{"name":"","ebc":0}],` +
 	`"hops":[{"name":"Citra","alpha_min":11,"alpha_max":13}],"yeasts":[{"name":42,"labo":"x"}],` +
 	`"styles":[{"name":"21A American IPA","overall_impression":"Houblonnée","ibu_min":40,"ibu_max":70,"og_min":"","aroma":"agrumes"}],` +
-	`"ings":[],"conso":[{"name":"Capsules","prix":0.02}],"eaux":[{"name":"Épernay","ca":90}],"eau":[],"elec":[{"name":"init","w":3000}],` +
+	`"ings":[],"conso":[{"name":"Capsules","prix":0.02}],"eaux":[{"name":"Épernay","ca":90}],"equips":[{"name":"Grainfather G30","fabricant":"Grainfather","eff":72,"mort":3.5,"cmax":"","actif":1}],"eau":[],"elec":[{"name":"init","w":3000}],` +
 	`"consl":[],"proc":[{"name":"p","l":2.5}],"biblio":[{"id":"r1","name":"IPA","recipe":{"malts":[{"n":"Pilsen","g":6000}]}}],"html":[{"name":"IPA","h":"<b>x</b>"}],"brassins":[],` +
 	`"kv":{"equip":{"vol":30,"name":"BrewMonk B50","coef":{"Ébullition":1},"logo":"data:image/png;base64,AAAA","logon":"Mon logo",` +
 	`"fonts":[{"n":"Inter","d":"data:font/ttf;base64,BBBB","b":1},{"n":"Perso","d":"data:font/woff2;base64,CCCC"},{"n":"","d":"x"}],"autoMin":5},` +

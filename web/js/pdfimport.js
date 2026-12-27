@@ -567,12 +567,15 @@ function pdToXml(d, file) {
 }
 /* ---------- correspondance des ingrédients inconnus (boîte de dialogue) ---------- */
 const PDT = { malts: 'Malt', hops: 'Houblon', yeasts: 'Levure', ings: 'Ingrédient', styles: 'Style' };
+/* « Honey Malt » est un malt, pas du miel (6.17.15) */
+const pdHoneyMalt = n => /honey|\bmiel\b/i.test(n) && /\bmalt(ed|s)?\b/i.test(n) && !/syrup|sirop|extract|extrait/i.test(n);
 const pdNotMalt = (n, ty) =>
-  /lact|sucre|sugar|dextros|glucos|fructos|honey|miel\b|syrup|sirop|candi|maltodext|molass|m[ée]lasse|treacle|agave|maple|[ée]rable|salt|\bsel\b|rice hull|balle de riz/i.test(
-    n
-  ) ||
-  /sugar|adjunct/i.test(ty || '') ||
-  !!(bxMatch('ings', n) || find('ings', n));
+  !pdHoneyMalt(n) &&
+  (/lact|sucre|sugar|dextros|glucos|fructos|honey|miel\b|syrup|sirop|candi|maltodext|molass|m[ée]lasse|treacle|agave|maple|[ée]rable|salt|\bsel\b|rice hull|balle de riz/i.test(
+        n
+    ) ||
+    /sugar|adjunct/i.test(ty || '') ||
+    !!(bxMatch('ings', n) || find('ings', n) || bxTrad(n)));
 function pdUnknown(list) {
   const m = new Map(),
     add = (t, n, rec) => {
@@ -600,7 +603,7 @@ function pdUnknown(list) {
       if (!bxMatch('yeasts', x.n) && !find('yeasts', x.n)) add('yeasts', x.n, d.name);
     });
     d.miscs.forEach(x => {
-      if (!bxMatch('ings', x.n) && !find('ings', x.n)) add('ings', x.n, d.name);
+      if (!bxMatch('ings', x.n) && !find('ings', x.n) && !bxTrad(x.n)) add('ings', x.n, d.name);
     });
   }
   return [...m.values()];

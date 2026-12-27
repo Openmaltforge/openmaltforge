@@ -36,6 +36,7 @@ const NAMES = {
   nhtml: 'code-xml',
   nsheet: 'clipboard-list',
   nparams: 'settings',
+  nequip: 'cylinder' /* 6.18.4 : écran Équipement */,
   /* 6.15.7 : Paramètres › Unités, ligne Devise */
   banknote: 'banknote',
   pdf: 'file-text' /* 6.12.0 : bibliothèque, recette en PDF */,
@@ -64,6 +65,7 @@ const NAMES = {
   check: 'check',
   rotate: 'rotate-cw',
   rotccw: 'rotate-ccw',
+  refccw: 'refresh-ccw',
   warn: 'triangle-alert',
   clipboard: 'clipboard',
   folder: 'folder-open',

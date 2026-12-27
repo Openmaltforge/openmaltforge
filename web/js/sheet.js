@@ -174,7 +174,7 @@ const SM = {
       'Levure',
       shT(
         ['Levure', 'Sachets', 'Atténuation'],
-        R.yeasts.map(h => [hh(h.n), h.g, y ? nf((y.att_min + y.att_max) / 2, 0) + ' %' : '-'])
+        R.yeasts.map(h => [hh(h.n), h.g, yPct(y, 'att')])
       )
     );
   },

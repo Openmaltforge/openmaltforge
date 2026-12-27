@@ -1,4 +1,4 @@
-/* Import Beer.xml (BeerXML 1.0) → recettes de la bibliothèque. Les recettes importées sont en LECTURE SEULE : il faut les copier pour les modifier.
+/* Import Beer.xml (BeerXML 1.0) et BeerJSON → recettes de la bibliothèque. Les recettes importées sont en LECTURE SEULE : il faut les copier pour les modifier.
    Chargé AVANT app.js : ne dépend des globales de app.js (S, COLS, TXT, find, fill, defaults, labM, MASH, withRec, htmlCode, upsertRecipe, ensureMash,
    save, show, biblio, main, hh, fd) qu'à l'appel. */
 const bxKids = (el, tag) => (el ? [...el.children].filter(c => c.tagName === tag) : []),
@@ -11,8 +11,18 @@ const bxKids = (el, tag) => (el ? [...el.children].filter(c => c.tagName === tag
     const v = parseFloat(bxTx(el, tag).replace(',', '.'));
     return isFinite(v) ? v : null;
   };
-const bxNorm = s =>
-  String(s || '')
+const BXNC = new Map(); /* 6.17.17 : noms déjà normalisés (même texte = même résultat) */
+const bxNorm = s => {
+  const k = String(s || '');
+  let r = BXNC.get(k);
+  if (r === undefined) {
+    if (BXNC.size > 20000) BXNC.clear();
+    BXNC.set(k, (r = bxNorm0(k)));
+  }
+  return r;
+};
+const bxNorm0 = s =>
+  s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
@@ -72,7 +82,7 @@ function bxToFind(recs) {
       if (!x.i && r.i) x.i = r.i;
     } else E.arech.push({ t: r.t, n: r.n, i: r.i || '', r: r.r ? [r.r] : [] });
   }
-  E.arech = E.arech.filter(y => !bxMatch(y.t, y.n) && !find(y.t, y.n));
+  E.arech = E.arech.filter(y => !arIn(y));
 }
 function bxIng(t, name, mk, added) {
   let d = bxMatch(t, name);
@@ -181,10 +191,12 @@ function bxRecipe(r, file, added) {
       return { n: bxTx(m, 'NAME'), g: w ? Math.round(g * 10000) / 10 : Math.round(g * 10000) / 10 };
     })
     .filter(x => x.n);
+  /* 6.17.9 : nom dans une autre langue ou synonyme → ingrédient de la base (table ingtrad.js) */
+  ings.forEach(m => (m.n = ingLink(m.n) || m.n));
   if (BXO.noCreate)
     ings.forEach(m => {
       const b = m.n.replace(/\s*\([^)]*\)\s*$/, '').trim();
-      if (b && !bxMatch('ings', b) && !find('ings', b)) {
+      if (b && !find('ings', m.n) && !bxMatch('ings', b) && !find('ings', b)) {
         if (!BXO.unk.includes(b)) BXO.unk.push(b);
         BXO.rec.push({ t: 'ings', n: b, i: '', r: BXO.cur });
       }
@@ -384,21 +396,158 @@ function bxStyleImp(n) {
   const x = (S.styles || []).find(s => /^34C\b/.test(s.name));
   return x ? x.name : '34C Experimental Beer';
 }
+/* 6.17.16 : BeerJSON 1.0 → BeerXML, repris ensuite par l'importeur Beer.xml (unités converties en kg, L, °C, min, SG et EBC) */
+const BJU = {
+  kg: { kg: 1, g: 0.001, mg: 0.000001, lb: 0.45359237, oz: 0.028349523125 },
+  l: {
+    l: 1,
+    ml: 0.001,
+    tsp: 0.00492892,
+    tbsp: 0.0147868,
+    floz: 0.0295735,
+    cup: 0.236588,
+    pt: 0.473176,
+    qt: 0.946353,
+    gal: 3.785411784,
+    bbl: 117.347765,
+    ifloz: 0.0284131,
+    ipt: 0.568261,
+    iqt: 1.1365225,
+    igal: 4.54609,
+    ibbl: 163.65924
+  },
+  min: { sec: 1 / 60, min: 1, hr: 60, day: 1440, week: 10080 }
+};
+/* quantité BeerJSON { unit, value } → unité de base du genre k ; '' = absente ou unité inconnue */
+const bjQ = (q, k) => {
+  if (!q || typeof q !== 'object' || q.value === '' || q.value == null || !isFinite(+q.value)) return '';
+  const v = +q.value,
+    u = String(q.unit || '').toLowerCase();
+  if (k === 'c') return u === 'f' ? ((v - 32) * 5) / 9 : v;
+  if (k === 'sg') return u === 'plato' || u === 'brix' ? 1 + v / (258.6 - (v / 258.2) * 227.1) : v;
+  if (k === 'ebc') return u === 'srm' ? v * 1.97 : u === 'lovi' ? Math.max(0, (1.3546 * v - 0.76) * 1.97) : v;
+  if (k === '%') return v;
+  const f = BJU[k][u];
+  return f ? v * f : '';
+};
+function bjXml(o) {
+  const x = v =>
+      String(v)
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;'),
+    f = (n, v) =>
+      v === '' || v == null ? '' : `<${n}>${x(typeof v === 'number' ? +v.toFixed(6) : v)}</${n}>`,
+    arr = a => (Array.isArray(a) ? a.filter(z => z && typeof z === 'object') : []),
+    use = a => String((a.timing || {}).use || '');
+  const rec = r => {
+    const I = r.ingredients || {},
+      boil = bjQ((r.boil || {}).boil_time, 'min'),
+      steps = arr((r.mash || {}).mash_steps),
+      sparge = steps.find(m => m.type === 'sparge'),
+      ferm = arr((r.fermentation || {}).fermentation_steps).slice(0, 3);
+    const malts = arr(I.fermentable_additions).map(m => {
+      const y = m.yield || {},
+        pot = bjQ(y.potential, 'sg'),
+        yl = [bjQ(y.fine_grind, '%'), bjQ(y.coarse_grind, '%'), pot === '' ? '' : ((pot - 1) * 100000) / 46.2].find(
+          z => z !== ''
+        );
+      return `<FERMENTABLE>${f('NAME', m.name)}${f('SUPPLIER', m.producer)}${f('AMOUNT', bjQ(m.amount, 'kg'))}${f('COLOR', bjQ(m.color, 'ebc'))}${f('YIELD', yl)}</FERMENTABLE>`;
+    });
+    const hops = arr(I.hop_additions).map(h => {
+      const t = h.timing || {},
+        u = use(h),
+        dry = /ferment|package/.test(u),
+        at = bjQ(t.time, 'min');
+      /* « duration » = durée de contact (le temps de BeerXML) ; à défaut, « time » = moment de l'ajout depuis le début de l'ébullition */
+      let d = bjQ(t.duration, 'min');
+      if (d === '' && !dry && at !== '') d = Math.max(0, (boil === '' ? 60 : boil) - at);
+      return `<HOP>${f('NAME', h.name)}${f('ALPHA', bjQ(h.alpha_acid, '%'))}${f('AMOUNT', bjQ(h.amount, 'kg'))}<USE>${dry ? 'Dry Hop' : /mash/.test(u) ? 'Mash' : 'Boil'}</USE>${f('TIME', d)}</HOP>`;
+    });
+    const yeasts = arr(I.culture_additions).map(y => {
+      const kg = bjQ(y.amount, 'kg'),
+        n = /^(1|unit|each|dimensionless|pkg)$/.test(String((y.amount || {}).unit)) ? +y.amount.value || 1 : 1;
+      return `<YEAST>${f('NAME', y.name)}${f('LABORATORY', y.producer)}${f('ATTENUATION', bjQ(y.attenuation, '%'))}${f('AMOUNT', kg === '' ? n * 0.011 : kg)}<AMOUNT_IS_WEIGHT>TRUE</AMOUNT_IS_WEIGHT></YEAST>`;
+    });
+    const miscs = arr(I.miscellaneous_additions).map(m => {
+      const kg = bjQ(m.amount, 'kg'),
+        l = bjQ(m.amount, 'l'),
+        a = m.amount || {},
+        nm = kg === '' && l === '' && +a.value ? `${m.name} (${a.value}${a.unit === 'pkg' ? ' pkg' : ''})` : m.name;
+      return `<MISC>${f('NAME', nm)}${f('AMOUNT', kg !== '' ? kg : l === '' ? 0 : l)}<AMOUNT_IS_WEIGHT>${kg !== '' ? 'TRUE' : 'FALSE'}</AMOUNT_IS_WEIGHT></MISC>`;
+    });
+    const mash = steps
+      .filter(m => m !== sparge && !/sparge|drain/.test(m.type || ''))
+      .map(
+        m =>
+          `<MASH_STEP>${f('NAME', m.name)}${f('STEP_TEMP', bjQ(m.step_temperature, 'c'))}${f('STEP_TIME', bjQ(m.step_time, 'min'))}</MASH_STEP>`
+      );
+    const fe = ferm.map((s, i) => {
+      const T = ['PRIMARY', 'SECONDARY', 'TERTIARY'][i],
+        d = bjQ(s.step_time, 'min');
+      return f(T + '_AGE', d === '' ? '' : +(d / 1440).toFixed(1)) + f(T + '_TEMP', bjQ(s.start_temperature, 'c'));
+    });
+    const co = r.carbonation && typeof r.carbonation === 'object' ? r.carbonation : { value: r.carbonation },
+      cv = co.value == null || !isFinite(+co.value) ? '' : +co.value / (/g\/l/i.test(co.unit || '') ? 1.977 : 1);
+    return `<RECIPE>${f('NAME', r.name)}${f('TYPE', r.type)}${f('BREWER', r.author)}${f('ASST_BREWER', r.coauthor)}<STYLE>${f('NAME', (r.style || {}).name)}</STYLE>${f('BATCH_SIZE', bjQ(r.batch_size, 'l'))}${f('BOIL_SIZE', bjQ((r.boil || {}).pre_boil_size, 'l'))}${f('BOIL_TIME', boil)}${f('EFFICIENCY', bjQ((r.efficiency || {}).brewhouse, '%'))}<FERMENTABLES>${malts.join('')}</FERMENTABLES><HOPS>${hops.join('')}</HOPS><YEASTS>${yeasts.join('')}</YEASTS><MISCS>${miscs.join('')}</MISCS><MASH>${f('SPARGE_TEMP', sparge ? bjQ(sparge.step_temperature, 'c') : '')}${f('NOTES', (r.mash || {}).notes)}<MASH_STEPS>${mash.join('')}</MASH_STEPS></MASH>${f('EST_OG', bjQ(r.original_gravity, 'sg'))}${f('EST_FG', bjQ(r.final_gravity, 'sg'))}${f('EST_ABV', bjQ(r.alcohol_by_volume, '%'))}${f('EST_COLOR', bjQ(r.color_estimate, 'ebc'))}${fe.join('')}${f('CARBONATION', cv)}${f('NOTES', r.notes)}</RECIPE>`;
+  };
+  return '<?xml version="1.0" encoding="UTF-8"?><RECIPES>' + arr(o.beerjson.recipes).map(rec).join('') + '</RECIPES>';
+}
+/* 6.17.16 : format d'un fichier de recette d'après son contenu (jamais son extension) : { k: 'pdf' } |
+   { k: 'xml', text, src } (BeerJSON déjà converti) | { k: '' } = format inconnu */
+async function bxDetect(f) {
+  const head = new TextDecoder('latin1').decode(await f.slice(0, 1024).arrayBuffer());
+  if (head.includes('%PDF-')) return { k: 'pdf' };
+  const text = await bxRead(f),
+    t = text.trim();
+  if (t[0] === '{') {
+    let o = null;
+    try {
+      o = JSON.parse(t);
+    } catch (e) {}
+    if (o && o.beerjson && Array.isArray(o.beerjson.recipes) && o.beerjson.recipes.length)
+      return { k: 'xml', text: bjXml(o), src: 'BeerJSON' };
+  } else if (t[0] === '<' && /<RECIPE[\s>]/.test(t)) return { k: 'xml', text };
+  return { k: '' };
+}
+/* 6.17.16 : bouton « Import » unique de la Bibliothèque : beerXML, BeerJSON ou PDF selon le contenu de chaque fichier ;
+   les fichiers d'un autre format sont signalés dans une fenêtre, les autres sont importés */
 async function bxImport(files) {
   const items = [],
-    errs0 = [];
+    pdf = [],
+    bad = [],
+    errs = [];
   for (const f of files) {
     try {
-      items.push({ name: f.name, text: await bxRead(f), noCreate: true });
+      const d = await bxDetect(f);
+      if (d.k === 'pdf') pdf.push(f);
+      else if (d.k) items.push({ name: f.name, text: d.text, src: d.src, noCreate: true });
+      else bad.push(f.name);
     } catch (e) {
-      errs0.push(f.name + ' : ' + e.message);
+      errs.push(f.name + ' : ' + e.message);
     }
   }
-  await bxAskBrewers(items);
-  const r = bxImportTexts(items);
-  r.errs.push(...errs0);
-  r.relinked = await bxRelinkAsk(r.idx, 'Import terminé');
-  return r;
+  if (bad.length)
+    await bcAlert(
+      'Format de fichier inconnu : ' +
+        bad.join(', ') +
+        '\nOpenMaltForge importe les recettes aux formats beerXML, BeerJSON et PDF (Brewfather, BeerSmith).',
+      'Import impossible'
+    );
+  const out = { ok: [], errs, added: {}, unk: [], idx: [] },
+    add = r => {
+      for (const k of ['ok', 'errs', 'unk', 'idx']) out[k].push(...r[k]);
+      for (const k in r.added) out.added[k] = (out.added[k] || 0) + r.added[k];
+    };
+  if (items.length) {
+    await bxAskBrewers(items);
+    const r = bxImportTexts(items);
+    add(r);
+    out.relinked = await bxRelinkAsk(r.idx, 'Import terminé');
+  }
+  if (pdf.length) add(await pdImport(pdf));
+  return out;
 }
 function bxCopy(b) {
   const R = JSON.parse(JSON.stringify(b.recipe));
@@ -678,7 +827,7 @@ function bxUnres(R) {
   );
   (R.ings || []).forEach(x => {
     const b = bxIngBase(x.n);
-    if (b && !bxMatch('ings', b) && !find('ings', b) && !find('conso', b)) o.push({ t: 'ings', n: b });
+    if (b && !find('ings', x.n) && !bxMatch('ings', b) && !find('ings', b) && !find('conso', b)) o.push({ t: 'ings', n: b });
   });
   return o;
 }
@@ -782,7 +931,7 @@ function bxFuzzy(t, name) {
   }
   return tie ? null : best;
 }
-const bxFind = (t, n) => bxMatch(t, n) || bxFuzzy(t, n);
+const bxFind = (t, n) => (t === 'ings' && (find(t, n) || bxTrad(n))) || bxMatch(t, n) || bxFuzzy(t, n);
 /* le nom appartient à la table Consommables (et pas à la table Ingrédients) */
 const bxIsCons = v => !find('ings', v) && !!find('conso', v);
 function bxRelink(i, map) {
@@ -849,11 +998,11 @@ function bxRelink(i, map) {
   for (let k = (R.ings || []).length - 1; k >= 0; k--) {
     const x = R.ings[k],
       bs = bxIngBase(x.n);
-    if (bs && !find('ings', bs) && !find('conso', bs)) {
+    if (bs && !find('ings', x.n) && !find('ings', bs) && !find('conso', bs)) {
       const d = pick('ings', bs);
       if (d) {
         gone.push(['ings', bs]);
-        x.n = d.name + x.n.slice(bs.length);
+        x.n = ingNomLie(d, x.n);
         if (bxIsCons(d.name)) {
           R.ings.splice(k, 1);
           (R.conso = R.conso || []).push({ n: x.n, g: 1 });
@@ -1018,7 +1167,7 @@ function bxJson(b) {
   });
   const yeasts = (R.yeasts || []).map(y => {
     const d = find('yeasts', y.n) || {},
-      at = d.att_min != null ? ((+d.att_min || 0) + (+d.att_max || 0)) / 2 : null,
+      at = d.att_min != null && d.att_min !== '' ? ((+d.att_min || 0) + (+d.att_max || 0)) / 2 : null,
       o = { name: d.name || y.n, type: 'ale', form: 'dry', amount: q('g', (+y.g || 1) * 11, 1) };
     if (d.labo) o.producer = d.labo;
     if (at != null) o.attenuation = q('%', at, 1);
@@ -1183,7 +1332,7 @@ function bxXml(b) {
   const yeasts = (R.yeasts || [])
     .map(y => {
       const d = find('yeasts', y.n) || {},
-        at = d.att_min != null ? ((+d.att_min || 0) + (+d.att_max || 0)) / 2 : '';
+        at = d.att_min != null && d.att_min !== '' ? ((+d.att_min || 0) + (+d.att_max || 0)) / 2 : '';
       return `<YEAST>${tag('NAME', d.name || y.n)}<VERSION>1</VERSION><TYPE>Ale</TYPE><FORM>Dry</FORM>${tag('AMOUNT', n((+y.g || 1) * 0.011, 3))}<AMOUNT_IS_WEIGHT>TRUE</AMOUNT_IS_WEIGHT>${d.labo ? tag('LABORATORY', d.labo) : ''}${at !== '' ? tag('ATTENUATION', n(at, 1)) : ''}</YEAST>`;
     })
     .join('');

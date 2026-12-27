@@ -21,11 +21,12 @@ var migrations = []migration{
 	{2, "normalisation : colonnes typées, recettes et lignes de recette", normalisation},
 	{3, "eaux : prix au litre et stock (eaux minérales)", eauxStock},
 	{4, "brassins : suivi des brassins (recette figée, mesures, conditionnement)", brassins},
+	{5, "équipements : pertes, volumes et rendement par équipement", equipements},
 }
 
 // Tables : tables de la structure actuelle (2), par ordre alphabétique (liste vérifiée par les tests).
 var Tables = []string{
-	"bibliotheque", "brassins", "consommables", "eaux", "houblon", "html", "ingredients", "levure", "licence", "logos",
+	"bibliotheque", "brassins", "consommables", "eaux", "equipements", "houblon", "html", "ingredients", "levure", "licence", "logos",
 	"malt", "parametres", "parametres_consommables", "parametres_eau", "parametres_electricite", "polices",
 	"process", "recette_consommables", "recette_eaux", "recette_houblons", "recette_ingredients", "recette_levures",
 	"recette_malts", "recette_paliers", "recettes", "style", "traductions",
@@ -284,7 +285,9 @@ func normalisation(tx *sql.Tx) error {
 	old := append([]string{"bibliotheque", "html", "recette"}, func() []string {
 		var n []string
 		for _, s := range Lists {
-			n = append(n, s.Table)
+			if s.Table != "equipements" { // table de la structure 5, absente des bases de la structure 1
+				n = append(n, s.Table)
+			}
 		}
 		return n
 	}()...)
@@ -318,6 +321,9 @@ func normalisation(tx *sql.Tx) error {
 		return out, r.Err()
 	}
 	for _, s := range Lists {
+		if s.Table == "equipements" {
+			continue
+		}
 		rows, err := rawRows(s.Table)
 		if err != nil {
 			return err
@@ -472,6 +478,25 @@ func brassins(tx *sql.Tx) error {
 	} {
 		if _, err := tx.Exec(q); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// equipements (structure 5, 6.18.4) : une ligne par équipement. Idempotente : la migration 2 crée déjà la table (db.Lists).
+// Table vide : le navigateur la remplit (équipements de départ et réglages actuels de l'utilisateur).
+func equipements(tx *sql.Tx) error {
+	for _, s := range Lists {
+		if s.Table != "equipements" {
+			continue
+		}
+		for _, q := range []string{
+			`CREATE TABLE IF NOT EXISTS "equipements"(id INTEGER PRIMARY KEY` + colDDL(s.Cols) + `,extra TEXT)`,
+			`CREATE INDEX IF NOT EXISTS "equipements_nom" ON "equipements"(nom)`,
+		} {
+			if _, err := tx.Exec(q); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

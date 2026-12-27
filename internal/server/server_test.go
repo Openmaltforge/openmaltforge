@@ -77,6 +77,22 @@ func TestEtat(t *testing.T) {
 	}
 }
 
+// Precharge (6.18.1) : même état que la lecture normale, et jamais un état périmé après une écriture.
+func TestPrecharge(t *testing.T) {
+	s, ts := newServer(t, t.TempDir())
+	do(t, "PUT", ts.URL+"/api/etat", []byte(etat), w1)
+	_, normal := do(t, "GET", ts.URL+"/api/etat", nil, nil)
+	s.Precharge()
+	if _, b := do(t, "GET", ts.URL+"/api/etat", nil, nil); !bytes.Equal(b, normal) {
+		t.Errorf("état préchargé différent : %s", b)
+	}
+	s.Precharge()
+	do(t, "PUT", ts.URL+"/api/etat", []byte(strings.Replace(etat, "Pilsen", "Munich", 1)), w1)
+	if _, b := do(t, "GET", ts.URL+"/api/etat", nil, nil); !strings.Contains(string(b), "Munich") {
+		t.Errorf("état périmé après écriture : %s", b)
+	}
+}
+
 func TestHoteLocalSeulement(t *testing.T) {
 	_, ts := newServer(t, t.TempDir())
 	req, _ := http.NewRequest("GET", ts.URL+"/api/etat", nil)

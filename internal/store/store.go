@@ -28,7 +28,7 @@ import (
 )
 
 // Keys : clés de l'état (navigateur), même ordre que TABLES dans js/app.js.
-var Keys = []string{"malts", "hops", "yeasts", "styles", "ings", "conso", "eaux", "eau", "elec", "consl", "proc", "biblio", "html", "brassins"}
+var Keys = []string{"malts", "hops", "yeasts", "styles", "ings", "conso", "eaux", "equips", "eau", "elec", "consl", "proc", "biblio", "html", "brassins"}
 
 // table de chaque clé de liste (pour les tables « à remplir » d'une base reprise)
 var keyTable = map[string]string{"styles": "style", "biblio": "bibliotheque", "html": "html", "brassins": "brassins"}

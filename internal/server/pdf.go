@@ -20,6 +20,9 @@ import (
 // PdfBrowser trouve le navigateur Chromium qui produit les PDF (remplacé par les tests).
 var PdfBrowser = desktop.FindBrowser
 
+// PdfMoteur (6.18.0) : moteur web de la fenêtre (WebKit), essayé avant le navigateur ; nil sans fenêtre.
+var PdfMoteur func(ctx context.Context, u string) ([]byte, int, error)
+
 var (
 	pdfMu  sync.Mutex // un PDF à la fois (profil du navigateur partagé)
 	pdfSrc sync.Map   // jeton → page HTML servie au navigateur sans fenêtre
@@ -27,7 +30,8 @@ var (
 
 var errPasDeNavigateur = errors.New("aucun navigateur Chrome, Chromium, Edge ou Brave trouvé pour créer le PDF")
 
-// pdf (6.12.0) : POST d'une page HTML complète → fichier PDF (A4), produit par le navigateur en mode sans fenêtre.
+// pdf (6.12.0) : POST d'une page HTML complète → fichier PDF (A4), produit par le
+// moteur de la fenêtre (WebKit, 6.18.0) ou, à défaut, par le navigateur en mode sans fenêtre.
 func (s *Server) pdf(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "méthode non autorisée", http.StatusMethodNotAllowed)
@@ -58,10 +62,6 @@ func (s *Server) pdf(w http.ResponseWriter, r *http.Request) {
 
 // PDF produit le PDF d'une page HTML ; base = adresse du serveur (http://127.0.0.1:port).
 func (s *Server) PDF(ctx context.Context, base string, page []byte) ([]byte, int, error) {
-	br := PdfBrowser()
-	if br == "" {
-		return nil, 0, errPasDeNavigateur
-	}
 	pdfMu.Lock()
 	defer pdfMu.Unlock()
 	k := make([]byte, 16)
@@ -69,6 +69,18 @@ func (s *Server) PDF(ctx context.Context, base string, page []byte) ([]byte, int
 	tok := hex.EncodeToString(k)
 	pdfSrc.Store(tok, page)
 	defer pdfSrc.Delete(tok)
+	if PdfMoteur != nil {
+		c, fin := context.WithTimeout(ctx, 30*time.Second)
+		b, n, err := PdfMoteur(c, base+"/api/pdfsrc/"+tok)
+		fin()
+		if err == nil && strings.HasPrefix(string(b[:min(5, len(b))]), "%PDF-") {
+			return b, n, nil
+		}
+	}
+	br := PdfBrowser()
+	if br == "" {
+		return nil, 0, errPasDeNavigateur
+	}
 	prof := filepath.Join(s.dir, ".profil-pdf") // à côté du profil de la fenêtre : accessible aux navigateurs « snap »
 	if err := os.MkdirAll(prof, 0o755); err != nil {
 		return nil, 0, err

@@ -59,6 +59,21 @@ type Server struct {
 	lastPing atomic.Int64
 	// Imported : ancienne base reprise au premier lancement ("" sinon) ; Backup : sauvegarde avant migration.
 	Imported, Backup string
+	/* 6.18.1 : état lu d'avance (Precharge) et base lue ; sert une seule fois, oublié à la première écriture */
+	lu   []byte
+	luSt *store.Store
+}
+
+// Precharge lit l'état en arrière-plan pendant l'ouverture de la fenêtre : la page le reçoit sans attendre la lecture de
+// la base. Une demande arrivée pendant cette lecture attend sa fin (même verrou).
+func (s *Server) Precharge() {
+	s.mu.Lock()
+	go func() {
+		defer s.mu.Unlock()
+		if b, err := s.st.Load(); err == nil {
+			s.lu, s.luSt = b, s.st
+		}
+	}()
 }
 
 // Open prépare le dossier de données et ouvre la base (dir/openmaltforge.sqlite).
@@ -183,6 +198,7 @@ func (s *Server) Handler() http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	// la page se ferme : arrêt dans 4 s, sauf nouveau battement (rechargement de la page)
+	mux.HandleFunc("/api/telecharge", s.telecharge)
 	mux.HandleFunc("/api/bye", func(w http.ResponseWriter, r *http.Request) {
 		s.lastPing.Store(time.Now().Add(-PingTimeout + 4*time.Second).UnixNano())
 		w.WriteHeader(http.StatusNoContent)
@@ -232,7 +248,11 @@ func (s *Server) etat(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
 		s.mu.Lock()
-		b, err := s.st.Load()
+		b, err := s.lu, error(nil)
+		if b == nil || s.luSt != s.st {
+			b, err = s.st.Load()
+		}
+		s.lu, s.luSt = nil, nil
 		s.mu.Unlock()
 		if err != nil {
 			http.Error(w, "lecture de la base : "+err.Error(), http.StatusInternalServerError)
@@ -253,6 +273,7 @@ func (s *Server) etat(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.mu.Lock()
+		s.lu, s.luSt = nil, nil
 		err = s.st.Save(b)
 		s.mu.Unlock()
 		if err != nil {

@@ -254,6 +254,12 @@ function binary() {
   await page.evaluate(() => show('eaux'));
   await wait(800);
   await shot('eaux', '#main .panel', { h: 520 });
+  await page.evaluate(() => {
+    FLT.equips = {};
+    show('equips');
+  });
+  await wait(800);
+  await shot('equipement', '#main .panel', { h: 620 });
 
   console.log('HTML');
   await page.evaluate(() => show('html'));
@@ -291,7 +297,6 @@ function binary() {
   console.log('Paramètres');
   await page.evaluate(() => show('params'));
   await wait(1000);
-  await shot('parametres-equipement', panel('Équipement & process'));
   await shot('parametres-process', '#procp');
   await shot('parametres-reglages', panel('Réglages'));
   await shot('parametres-polices', panel('Polices de caractères'), { h: 560 });
